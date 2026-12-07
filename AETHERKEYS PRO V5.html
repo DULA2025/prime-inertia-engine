@@ -1,0 +1,2742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AETHERKEYS PRO — 3D Stage Electric Piano & Shader Visualizer</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#000000;
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif; color:#dce8ff;
+  }
+  #scene { position:fixed; inset:0; display:block; width:100%; height:100%; touch-action:none; }
+
+  /* Top Command Bar */
+  #topbar {
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;
+    padding:8px 12px;
+    background:linear-gradient(180deg, rgba(2,4,10,0.92) 0%, rgba(2,4,10,0.55) 75%, transparent 100%);
+    pointer-events:none;
+  }
+  #topbar > * { pointer-events:auto; }
+  .bar-group {
+    display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 8px;
+    background:rgba(8,12,24,0.76); border:1px solid rgba(100,160,255,0.22);
+    border-radius:10px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    box-shadow:0 4px 20px rgba(0,0,0,0.55);
+  }
+  .brand {
+    font-weight:800; font-size:13px; letter-spacing:2px; padding:0 6px;
+    background:linear-gradient(90deg, #4df3ff, #7a8cff, #ff55b8);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    white-space:nowrap;
+  }
+  #chord-badge {
+    min-width:74px; text-align:center; font-family:'Consolas',monospace; font-weight:700;
+    font-size:13px; color:#54f5ff; background:rgba(0,220,255,0.08);
+    border:1px solid rgba(84,245,255,0.3); border-radius:6px; padding:4px 8px;
+    text-shadow:0 0 8px rgba(84,245,255,0.6);
+  }
+  #midi-badge {
+    font-size:10px; letter-spacing:0.8px; text-transform:uppercase; padding:3px 7px;
+    border-radius:6px; background:rgba(255,255,255,0.05); color:#6e84ab;
+    border:1px solid rgba(255,255,255,0.08);
+  }
+  #midi-badge.connected {
+    color:#4dffaa; background:rgba(30,255,150,0.12); border-color:rgba(77,255,170,0.4);
+  }
+
+  button, select {
+    background:rgba(18,26,52,0.88); color:#d8e6ff;
+    border:1px solid rgba(110,160,255,0.32);
+    padding:5px 9px; border-radius:7px; cursor:pointer; font-size:12px;
+    transition:all 0.14s ease; outline:none;
+  }
+  button:hover, select:hover {
+    background:rgba(42,68,145,0.88); border-color:rgba(130,190,255,0.7);
+    box-shadow:0 0 12px rgba(70,140,255,0.4);
+  }
+  button.active {
+    background:linear-gradient(135deg, #2568ff, #6b3dff); color:#fff;
+    border-color:#88b8ff; box-shadow:0 0 14px rgba(80,130,255,0.75);
+  }
+  #rec-btn { color:#ff88a4; border-color:rgba(255,95,130,0.42); }
+  #rec-btn.rec-on {
+    background:linear-gradient(135deg, #e0245e, #ff4b3a); color:#fff;
+    border-color:#ff9ab4; box-shadow:0 0 16px rgba(255,50,90,0.85);
+    animation:pulseRec 1s infinite;
+  }
+  @keyframes pulseRec { 0%,100%{opacity:1} 50%{opacity:0.68} }
+
+  /* Collapsible Pro Rack Drawer */
+  #rack {
+    position:fixed; top:56px; left:12px; right:12px; z-index:18;
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(235px, 1fr)); gap:8px;
+    padding:10px 12px;
+    background:rgba(6,10,20,0.88); border:1px solid rgba(100,160,255,0.28);
+    border-radius:12px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 12px 40px rgba(0,0,0,0.78);
+    transition:transform 0.25s cubic-bezier(.2,.8,.2,1), opacity 0.2s;
+    max-height:52vh; overflow-y:auto;
+  }
+  #rack.hidden { transform:translateY(-18px); opacity:0; pointer-events:none; }
+  .rack-sec {
+    background:rgba(14,20,38,0.68); border:1px solid rgba(100,150,255,0.16);
+    border-radius:9px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;
+  }
+  .rack-title {
+    font-size:10px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase;
+    color:#6aa8ff; border-bottom:1px solid rgba(100,160,255,0.16); padding-bottom:4px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .ctrl-row {
+    display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11px;
+  }
+  .ctrl-row label { color:#9ab3db; min-width:68px; white-space:nowrap; }
+  .ctrl-row .val { color:#67e8ff; font-family:monospace; font-size:11px; min-width:36px; text-align:right; }
+  input[type=range] {
+    flex:1; height:4px; accent-color:#4ea0ff; cursor:pointer; background:rgba(255,255,255,0.12);
+    border-radius:4px;
+  }
+  .btn-row { display:flex; flex-wrap:wrap; gap:4px; }
+  .btn-row button { flex:1; font-size:11px; padding:4px 6px; }
+
+  #vu-canvas { width:72px; height:18px; border-radius:4px; background:#050812; border:1px solid rgba(100,160,255,0.2); }
+
+  /* Bottom Status & Key Hint Strip */
+  #bottom-bar {
+    position:fixed; bottom:0; left:0; right:0; z-index:15;
+    display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 10px 8px;
+    background:linear-gradient(0deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.5) 70%, transparent 100%);
+    pointer-events:none;
+  }
+  #keys-hint { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; pointer-events:auto; }
+  .khint {
+    font-size:10px; font-family:monospace; color:#6986b8; background:rgba(12,18,36,0.75);
+    border:1px solid rgba(90,140,255,0.2); padding:2px 5px; border-radius:4px; transition:all 0.08s;
+    cursor:pointer;
+  }
+  .khint.blk { color:#9975cc; background:rgba(20,10,36,0.85); border-color:rgba(160,90,255,0.25); }
+  .khint.lit { color:#fff; background:#2a72ff; border-color:#88d4ff; box-shadow:0 0 10px #2a72ff; transform:translateY(-2px); }
+  #status-line {
+    font-size:10px; letter-spacing:2px; text-transform:uppercase; color:rgba(145,175,230,0.5);
+    text-align:center;
+  }
+  #rec-status { color:#ff7494; font-size:11px; font-family:monospace; font-weight:700; padding:0 4px; white-space:nowrap; }
+
+  /* Toast Notification */
+  #toast {
+    position:fixed; bottom:62px; right:16px; z-index:35;
+    padding:9px 14px; border-radius:9px; font-size:12px; font-weight:600;
+    color:#e6f2ff; background:rgba(10,18,38,0.92);
+    border:1px solid rgba(84,210,255,0.45);
+    box-shadow:0 8px 28px rgba(0,0,0,0.7), 0 0 16px rgba(60,160,255,0.25);
+    opacity:0; transform:translateY(10px); pointer-events:none;
+    transition:opacity 0.22s ease, transform 0.22s ease;
+  }
+  #toast.show { opacity:1; transform:translateY(0); }
+
+  /* Splash Intro Overlay */
+  #hint-overlay {
+    position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at center, rgba(6,12,28,0.86) 0%, rgba(0,0,0,0.96) 100%);
+    cursor:pointer; transition:opacity 0.55s ease; backdrop-filter:blur(6px);
+  }
+  #hint-box {
+    text-align:center; max-width:520px; width:92%; padding:30px 28px;
+    border:1px solid rgba(90,170,255,0.35); border-radius:18px;
+    background:linear-gradient(160deg, rgba(10,16,36,0.92), rgba(4,6,14,0.96));
+    box-shadow:0 0 60px rgba(45,110,255,0.28);
+  }
+  #hint-box h1 {
+    font-size:30px; letter-spacing:4px; margin-bottom:6px;
+    background:linear-gradient(90deg, #4ef4ff, #8a7dff, #ff54b0);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  #hint-box .sub { font-size:11px; letter-spacing:3px; color:#6d8ec4; text-transform:uppercase; margin-bottom:18px; }
+  #hint-box p { color:#a8c0e8; font-size:13px; line-height:1.7; margin-bottom:14px; }
+  .pill-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; margin-bottom:18px;
+  }
+  .pill {
+    font-size:11px; color:#bed4fa; background:rgba(255,255,255,0.04);
+    border:1px solid rgba(100,160,255,0.18); padding:7px 10px; border-radius:8px;
+  }
+  .pill b { color:#5cf0ff; }
+  .start-cta {
+    display:inline-block; padding:10px 26px; border-radius:999px; font-size:13px; font-weight:700;
+    letter-spacing:2px; text-transform:uppercase; color:#fff;
+    background:linear-gradient(90deg, #216bff, #863bff, #e6398f);
+    box-shadow:0 0 24px rgba(80,130,255,0.65);
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- TOP COMMAND BAR -->
+<div id="topbar">
+  <div class="bar-group">
+    <span class="brand">AETHERKEYS PRO</span>
+    <span id="chord-badge">---</span>
+    <canvas id="vu-canvas" width="72" height="18"></canvas>
+    <span id="midi-badge" title="Connect any USB/Bluetooth MIDI Keyboard">MIDI: Ready</span>
+  </div>
+
+  <div class="bar-group">
+    <select id="patch" title="Electric Piano / Instrument Engine">
+      <option value="rhodes">Rhodes Mk1 EP</option>
+      <option value="grand">Concert Grand</option>
+      <option value="wurli">Wurlitzer 200A</option>
+      <option value="dx7">DX7 Crystal FM</option>
+      <option value="juno">Juno-106 Pad</option>
+      <option value="organ">Hammond B3</option>
+      <option value="clav">Clavinet D6</option>
+      <option value="celesta">Celesta Bell</option>
+    </select>
+    <select id="viz-mode" title="Winamp Reactive Shader Plugin">
+      <option value="0">Viz: Milkdrop Vortex</option>
+      <option value="1">Viz: Bismuth Aurora</option>
+      <option value="2">Viz: Geiss Synth Grid</option>
+      <option value="3">Viz: Sacred Cymatics</option>
+      <option value="4">Viz: Singularity Void</option>
+    </select>
+    <select id="cam-preset" title="3D Camera View">
+      <option value="performer">Cam: Performer</option>
+      <option value="stage">Cam: Stage Hero</option>
+      <option value="top">Cam: Top Waterfall</option>
+      <option value="macro">Cam: Side Macro</option>
+      <option value="auto">Cam: Auto-Cinema</option>
+    </select>
+  </div>
+
+  <div class="bar-group">
+    <select id="song" title="Built-in Polyphonic Demos">
+      <option value="neochill">Chill Rhodes Grooves</option>
+      <option value="moonlight">Moonlight Sonata</option>
+      <option value="bach">Bach Prelude in C</option>
+      <option value="cosmos">Interstellar Arpeggio</option>
+      <option value="jazz">Midnight Jazz ii-V-I</option>
+      <option value="joy">Ode to Joy (Full)</option>
+    </select>
+    <button id="play-demo">▶ Demo</button>
+    <button id="stop-demo" title="Stop Demo & Recording Playback">■</button>
+  </div>
+
+  <div class="bar-group">
+    <button id="rec-btn" title="Record MIDI Notes & Live Stereo WAV Audio">● Rec</button>
+    <button id="play-rec" title="Play Recorded Performance">▶</button>
+    <button id="clear-rec" title="Clear Recording">✕</button>
+    <button id="exp-midi" title="Download Recording as Standard .MID File">MIDI</button>
+    <button id="exp-wav" title="Download Live Audio Capture as 16-bit .WAV">WAV</button>
+    <span id="rec-status"></span>
+  </div>
+
+  <div class="bar-group">
+    <button id="sustain-btn" title="Hold Spacebar or click to latch Sustain">Sustain</button>
+    <button id="rack-btn" title="Toggle Studio FX & Performance Rack">⚙ Studio Rack</button>
+    <button id="fs-btn" title="Fullscreen">⛶</button>
+  </div>
+</div>
+
+<!-- COLLAPSIBLE PRO STUDIO RACK -->
+<div id="rack" class="hidden">
+  <!-- Tone & Effects -->
+  <div class="rack-sec">
+    <div class="rack-title"><span>FX Rack & Limiter</span><span id="fx-tag">CLEAN HEADROOM</span></div>
+    <div class="ctrl-row"><label>Volume</label><input type="range" id="fx-vol" min="0" max="1" step="0.01" value="0.78"><span class="val" id="v-vol">78%</span></div>
+    <div class="ctrl-row"><label>Hall Reverb</label><input type="range" id="fx-rev" min="0" max="1" step="0.01" value="0.32"><span class="val" id="v-rev">32%</span></div>
+    <div class="ctrl-row"><label>Ping Delay</label><input type="range" id="fx-del" min="0" max="0.8" step="0.01" value="0.16"><span class="val" id="v-del">16%</span></div>
+    <div class="ctrl-row"><label>Auto-Pan</label><input type="range" id="fx-trem" min="0" max="1" step="0.01" value="0.30"><span class="val" id="v-trem">30%</span></div>
+    <div class="ctrl-row"><label>Chorus</label><input type="range" id="fx-cho" min="0" max="1" step="0.01" value="0.24"><span class="val" id="v-cho">24%</span></div>
+    <div class="ctrl-row"><label>Tube Drive</label><input type="range" id="fx-drv" min="0" max="1" step="0.01" value="0.00"><span class="val" id="v-drv">0%</span></div>
+    <div class="ctrl-row"><label>Tone LPF</label><input type="range" id="fx-cut" min="400" max="16000" step="50" value="11500"><span class="val" id="v-cut">11.5k</span></div>
+  </div>
+
+  <!-- Performance & Voicing -->
+  <div class="rack-sec">
+    <div class="rack-title"><span>Performance & Voicing</span><span id="oct-tag">OCT 0</span></div>
+    <div class="ctrl-row">
+      <label>Octave</label>
+      <div class="btn-row" style="flex:1">
+        <button id="oct-dn">− Oct</button>
+        <button id="oct-0">C3–C5</button>
+        <button id="oct-up">+ Oct</button>
+      </div>
+    </div>
+    <div class="ctrl-row"><label>Transpose</label><input type="range" id="transpose" min="-12" max="12" step="1" value="0"><span class="val" id="v-tr">0</span></div>
+    <div class="ctrl-row">
+      <label>Smart Chord</label>
+      <select id="chord-mode" style="flex:1">
+        <option value="off">Off (Single Note)</option>
+        <option value="maj">Major Triad</option>
+        <option value="min">Minor Triad</option>
+        <option value="maj7">Lush Maj7</option>
+        <option value="min9">Neo-Soul Min9</option>
+        <option value="oct">Power Octave</option>
+      </select>
+    </div>
+    <div class="ctrl-row">
+      <label>Arpeggiator</label>
+      <select id="arp-mode" style="flex:1">
+        <option value="off">Off</option>
+        <option value="up">Up (1/16)</option>
+        <option value="down">Down (1/16)</option>
+        <option value="updown">Up-Down (1/16)</option>
+        <option value="rand">Random (1/16)</option>
+      </select>
+    </div>
+    <div class="ctrl-row">
+      <label>Waterfall</label>
+      <div class="btn-row" style="flex:1">
+        <button id="guide-btn" class="active">Falling Notes</button>
+        <button id="panic-btn" title="Silence all stuck notes">All Off</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rhythm Section & Tempo -->
+  <div class="rack-sec">
+    <div class="rack-title"><span>Groove Engine & Clock</span><span id="bpm-tag">120 BPM</span></div>
+    <div class="ctrl-row"><label>Tempo BPM</label><input type="range" id="bpm" min="55" max="200" step="1" value="120"><span class="val" id="v-bpm">120</span></div>
+    <div class="ctrl-row">
+      <label>Drum Beat</label>
+      <select id="groove-sel" style="flex:1">
+        <option value="off">Off</option>
+        <option value="house">Chill House (4/4)</option>
+        <option value="lofi">Lo-Fi Boom-Bap</option>
+        <option value="jazz">Jazz Ride Swing</option>
+        <option value="synth">Synthwave Pulse</option>
+        <option value="metro">Metronome Click</option>
+      </select>
+    </div>
+    <div class="ctrl-row"><label>Beat Vol</label><input type="range" id="groove-vol" min="0" max="1" step="0.01" value="0.45"><span class="val" id="v-gvol">45%</span></div>
+    <div class="btn-row">
+      <button id="groove-toggle">▶ Start Beat</button>
+      <button id="tap-tempo">Tap BPM</button>
+    </div>
+  </div>
+
+  <!-- Shaders & Post-Processing -->
+  <div class="rack-sec">
+    <div class="rack-title"><span>Shaders & Post-FX</span><span>GLSL BLOOM</span></div>
+    <div class="ctrl-row">
+      <label>Key Palette</label>
+      <select id="palette" style="flex:1">
+        <option value="bismuth">Bismuth Iridescent</option>
+        <option value="cyan">Electric Cyan / Violet</option>
+        <option value="rhodes">Warm Amber Rhodes</option>
+        <option value="cyber">Neon Synthwave</option>
+      </select>
+    </div>
+    <div class="ctrl-row"><label>Bloom Glow</label><input type="range" id="pp-bloom" min="0" max="2.0" step="0.05" value="0.88"><span class="val" id="v-bloom">0.88</span></div>
+    <div class="ctrl-row"><label>Viz Intensity</label><input type="range" id="pp-viz" min="0" max="1.6" step="0.05" value="1.0"><span class="val" id="v-viz">1.00</span></div>
+    <div class="ctrl-row"><label>Chromatic</label><input type="range" id="pp-ca" min="0" max="1.5" step="0.05" value="0.35"><span class="val" id="v-ca">0.35</span></div>
+    <div class="ctrl-row"><label>3D Controls</label><span style="color:#7895c7;font-size:10px">Drag Wheels/Pedal • R-Drag Orbit</span></div>
+  </div>
+</div>
+
+<!-- BOTTOM KEYBOARD HINTS -->
+<div id="bottom-bar">
+  <div id="keys-hint"></div>
+  <div id="status-line">AETHERKEYS PRO • 61-KEY 3D ELECTRIC PIANO • PLAY KEYS / QWERTY / USB MIDI • SPACE = SUSTAIN • RIGHT-DRAG = ORBIT</div>
+</div>
+
+<div id="toast"></div>
+
+<!-- SPLASH OVERLAY -->
+<div id="hint-overlay">
+  <div id="hint-box">
+    <h1>AETHERKEYS PRO</h1>
+    <div class="sub">61-Key 3D Stage Electric Piano • GLSL Bloom • Winamp Shaders</div>
+    <p>Plug in a hardware <b>MIDI Keyboard</b>, click/glissando the 3D keys, or play two full octaves right from your computer keyboard.</p>
+    <div class="pill-grid">
+      <div class="pill"><b>Lower Oct:</b> Z S X D C V G B H N J M</div>
+      <div class="pill"><b>Upper Oct:</b> Q 2 W 3 E R 5 T 6 Y 7 U I</div>
+      <div class="pill"><b>Controls:</b> Space = Sustain • - / = Octave</div>
+      <div class="pill"><b>3D View:</b> Right-Drag Orbit • Scroll Zoom</div>
+    </div>
+    <div class="start-cta">Enter Studio</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+/* ============================================================================
+   0. TOAST HELPER
+   ============================================================================ */
+let toastTimer = null;
+function showToast(msg, ms = 2600) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/* ============================================================================
+   1. MUSIC THEORY, 61-KEY GEOMETRY MAP & CHORD RECOGNITION
+   ============================================================================ */
+const MIDI_MIN = 36, MIDI_MAX = 96; // Full 61-Key Stage Piano (C2 to C7)
+const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const GM_PROGRAMS = { rhodes:4, grand:0, wurli:4, dx7:5, juno:89, organ:16, clav:7, celesta:8 };
+
+const QWERTY_MAP = {
+  KeyZ:0, KeyS:1, KeyX:2, KeyD:3, KeyC:4, KeyV:5, KeyG:6, KeyB:7, KeyH:8, KeyN:9, KeyJ:10, KeyM:11,
+  Comma:12, KeyL:13, Period:14, Semicolon:15, Slash:16,
+  KeyQ:12, Digit2:13, KeyW:14, Digit3:15, KeyE:16, KeyR:17, Digit5:18, KeyT:19, Digit6:20,
+  KeyY:21, Digit7:22, KeyU:23, KeyI:24, Digit9:25, KeyO:26, Digit0:27, KeyP:28,
+  BracketLeft:29, BracketRight:31
+};
+const QWERTY_LABELS = [
+  ['KeyZ','Z',0],['KeyS','S',1],['KeyX','X',2],['KeyD','D',3],['KeyC','C',4],['KeyV','V',5],
+  ['KeyG','G',6],['KeyB','B',7],['KeyH','H',8],['KeyN','N',9],['KeyJ','J',10],['KeyM','M',11],
+  ['KeyQ','Q',12],['Digit2','2',13],['KeyW','W',14],['Digit3','3',15],['KeyE','E',16],['KeyR','R',17],
+  ['Digit5','5',18],['KeyT','T',19],['Digit6','6',20],['KeyY','Y',21],['Digit7','7',22],['KeyU','U',23],
+  ['KeyI','I',24],['Digit9','9',25],['KeyO','O',26],['Digit0','0',27],['KeyP','P',28]
+];
+
+const WHITE_STEP = 0.54;
+const notes = [];
+let whiteCount = 0;
+for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
+  const pc = m % 12;
+  const black = BLACK_PCS.has(pc);
+  notes.push({
+    midi: m, pc, octave: Math.floor(m / 12) - 1,
+    name: NOTE_NAMES[pc] + (Math.floor(m / 12) - 1),
+    black, whiteIdx: 0, x: 0,
+    glow: 0, press: 0, targetPress: 0, guide: 0, hue: pc / 12,
+    pivot: null, mesh: null, halo: null
+  });
+  if (!black) whiteCount++;
+}
+const KEYBED_WIDTH = whiteCount * WHITE_STEP;
+const CENTER_X = (whiteCount - 1) * WHITE_STEP * 0.5;
+{
+  let w = 0, lastWhiteX = 0;
+  for (const n of notes) {
+    if (!n.black) {
+      n.whiteIdx = w;
+      n.x = w * WHITE_STEP - CENTER_X;
+      lastWhiteX = n.x;
+      w++;
+    } else {
+      const shift = (n.pc === 1 || n.pc === 6) ? 0.45 : (n.pc === 3 || n.pc === 10) ? 0.56 : 0.50;
+      n.x = lastWhiteX + WHITE_STEP * shift;
+      n.whiteIdx = w - 0.5;
+    }
+  }
+}
+const byMidi = m => (m >= MIDI_MIN && m <= MIDI_MAX) ? notes[m - MIDI_MIN] : null;
+const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+const CHORD_FORMULAS = [
+  ['maj9',[0,4,7,11,2]], ['min9',[0,3,7,10,2]], ['9',[0,4,7,10,2]], ['13',[0,4,10,9]],
+  ['maj7',[0,4,7,11]], ['m7',[0,3,7,10]], ['7',[0,4,7,10]], ['mMaj7',[0,3,7,11]],
+  ['dim7',[0,3,6,9]], ['m7b5',[0,3,6,10]], ['add9',[0,4,7,2]], ['madd9',[0,3,7,2]],
+  ['6',[0,4,7,9]], ['m6',[0,3,7,9]], ['sus4',[0,5,7]], ['sus2',[0,2,7]],
+  ['',[0,4,7]], ['m',[0,3,7]], ['dim',[0,3,6]], ['aug',[0,4,8]], ['5',[0,7]]
+];
+function detectChord(activeSet) {
+  if (!activeSet.size) return '---';
+  const sorted = [...activeSet].sort((a,b) => a - b);
+  if (sorted.length === 1) return NOTE_NAMES[sorted[0] % 12] + (Math.floor(sorted[0]/12)-1);
+  const pcs = [...new Set(sorted.map(m => m % 12))];
+  if (pcs.length === 1) return NOTE_NAMES[pcs[0]] + ' oct';
+  const bassPc = sorted[0] % 12;
+  const candidates = [bassPc, ...pcs.filter(p => p !== bassPc)];
+  for (const root of candidates) {
+    const intervals = new Set(pcs.map(p => (p - root + 12) % 12));
+    for (const [suffix, req] of CHORD_FORMULAS) {
+      if (req.every(iv => intervals.has(iv)) && intervals.size <= req.length + 1) {
+        const slash = (root !== bassPc) ? '/' + NOTE_NAMES[bassPc] : '';
+        return NOTE_NAMES[root] + suffix + slash;
+      }
+    }
+  }
+  return NOTE_NAMES[sorted[0] % 12] + ' +';
+}
+
+/* ============================================================================
+   2. CLICK-FREE POLYPHONIC DSP ENGINE + SYMMETRIC FX RACK + LIMITER + WAV TAP
+   ============================================================================ */
+let actx = null;
+let masterBus, driveNode, masterFilter, pannerNode, panLfo, panLfoGain;
+let chorusDelay, chorusLfo, chorusLfoGain, chorusWet;
+let delayL, delayR, delayFbL, delayFbR, delayWet;
+let reverbConv, reverbWet, masterComp, masterLimiter, masterGain, analyser;
+let vibLfo, vibMasterGain;
+let grooveGainNode;
+let wavNode = null, wavNodeConnected = false, wavDisconnectTimer = null;
+let freqData = new Uint8Array(256), waveData = new Uint8Array(256);
+
+let nextVoiceToken = 1;
+const activeVoices = new Map(); // midi -> voice
+const heldKeys = new Set();     // physically held keys
+const sustainedKeys = new Set();// held by sustain pedal
+const arpLatchedKeys = new Set();// held by sustain pedal while arp is active
+let sustainDown = false;
+let octaveShift = 0;
+let transposeVal = 0;
+let pitchBendVal = 0;
+let modWheelVal = 0;
+let currentChordLabel = '---';
+let lastNoteName = 'C4';
+
+let wavRecording = false;
+let wavLeftChunks = [], wavRightChunks = [], wavTotalSamples = 0;
+
+function makeDriveCurve(amount) {
+  const n = 2048, curve = new Float32Array(n);
+  if (amount <= 0.005) {
+    for (let i = 0; i < n; i++) curve[i] = (i * 2) / (n - 1) - 1;
+    return curve;
+  }
+  const drive = 1 + amount * 5.5;
+  const norm = Math.tanh(drive);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * drive) / norm;
+  }
+  return curve;
+}
+
+function createHallImpulse(ctx, seconds = 2.5, decay = 2.6) {
+  const rate = ctx.sampleRate;
+  const len = Math.floor(rate * seconds);
+  const buf = ctx.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.pow(1 - t, decay) * (i < 1000 ? i / 1000 : 1);
+      const raw = (Math.random() * 2 - 1);
+      lp = lp * 0.68 + raw * 0.32;
+      d[i] = lp * env * 0.22;
+    }
+  }
+  return buf;
+}
+
+function syncAllFXFromUI() {
+  if (!actx) return;
+  masterGain.gain.value = +document.getElementById('fx-vol').value;
+  reverbWet.gain.value = +document.getElementById('fx-rev').value * 0.55;
+  delayWet.gain.value = +document.getElementById('fx-del').value * 0.48;
+  panLfoGain.gain.value = +document.getElementById('fx-trem').value * 0.70;
+  chorusWet.gain.value = +document.getElementById('fx-cho').value * 0.42;
+  driveNode.curve = makeDriveCurve(+document.getElementById('fx-drv').value);
+  masterFilter.frequency.value = +document.getElementById('fx-cut').value;
+  grooveGainNode.gain.value = +document.getElementById('groove-vol').value * 0.65;
+  if (vibMasterGain) vibMasterGain.gain.value = modWheelVal * 28;
+}
+
+function setWavTapActive(active) {
+  if (!actx || !wavNode) return;
+  if (wavDisconnectTimer) { clearTimeout(wavDisconnectTimer); wavDisconnectTimer = null; }
+  if (active) {
+    if (!wavNodeConnected) {
+      masterGain.connect(wavNode);
+      wavNode.connect(actx.destination);
+      wavNodeConnected = true;
+    }
+  } else {
+    wavDisconnectTimer = setTimeout(() => {
+      if (!wavRecording && wavNodeConnected) {
+        try {
+          masterGain.disconnect(wavNode);
+          wavNode.disconnect();
+        } catch (_) {}
+        wavNodeConnected = false;
+      }
+    }, 120);
+  }
+}
+
+function initAudio() {
+  if (actx) {
+    if (actx.state === 'suspended') actx.resume();
+    return;
+  }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+
+  masterBus = actx.createGain();
+  masterBus.gain.value = 0.72;
+
+  driveNode = actx.createWaveShaper();
+  driveNode.oversample = '2x';
+
+  masterFilter = actx.createBiquadFilter();
+  masterFilter.type = 'lowpass';
+  masterFilter.Q.value = 0.7;
+
+  // Global real-time Mod-Wheel Vibrato LFO
+  vibLfo = actx.createOscillator();
+  vibLfo.frequency.value = 5.3;
+  vibMasterGain = actx.createGain();
+  vibMasterGain.gain.value = modWheelVal * 28;
+  vibLfo.connect(vibMasterGain);
+  vibLfo.start();
+
+  // Rhodes Stereo Auto-Pan
+  pannerNode = actx.createStereoPanner();
+  panLfo = actx.createOscillator();
+  panLfo.frequency.value = 3.4;
+  panLfoGain = actx.createGain();
+  panLfo.connect(panLfoGain);
+  panLfoGain.connect(pannerNode.pan);
+  panLfo.start();
+
+  // Gentle Studio Analog Chorus (calibrated depth: zero pitchy warble)
+  chorusDelay = actx.createDelay(0.1);
+  chorusDelay.delayTime.value = 0.016;
+  chorusLfo = actx.createOscillator();
+  chorusLfo.frequency.value = 0.65;
+  chorusLfoGain = actx.createGain();
+  chorusLfoGain.gain.value = 0.0016;
+  chorusLfo.connect(chorusLfoGain);
+  chorusLfoGain.connect(chorusDelay.delayTime);
+  chorusLfo.start();
+  chorusWet = actx.createGain();
+
+  // Symmetrically Filtered Stereo Ping-Pong Delay
+  delayL = actx.createDelay(2.0); delayL.delayTime.value = 0.375;
+  delayR = actx.createDelay(2.0); delayR.delayTime.value = 0.50;
+  delayFbL = actx.createGain(); delayFbL.gain.value = 0.28;
+  delayFbR = actx.createGain(); delayFbR.gain.value = 0.28;
+  const delFilterL = actx.createBiquadFilter();
+  delFilterL.type = 'lowpass'; delFilterL.frequency.value = 2400;
+  const delFilterR = actx.createBiquadFilter();
+  delFilterR.type = 'lowpass'; delFilterR.frequency.value = 2400;
+  delayWet = actx.createGain();
+
+  const merger = actx.createChannelMerger(2);
+  delayL.connect(delFilterL);
+  delFilterL.connect(merger, 0, 0);
+  delFilterL.connect(delayFbL);
+  delayFbL.connect(delayR);
+
+  delayR.connect(delFilterR);
+  delFilterR.connect(merger, 0, 1);
+  delFilterR.connect(delayFbR);
+  delayFbR.connect(delayL);
+
+  // Convolution Hall Reverb
+  reverbConv = actx.createConvolver();
+  reverbConv.buffer = createHallImpulse(actx, 2.5, 2.6);
+  reverbWet = actx.createGain();
+
+  // Stage 1: Transparent Bus Compressor
+  masterComp = actx.createDynamicsCompressor();
+  masterComp.threshold.value = -14;
+  masterComp.knee.value = 18;
+  masterComp.ratio.value = 3.2;
+  masterComp.attack.value = 0.008;
+  masterComp.release.value = 0.20;
+
+  // Stage 2: Brickwall Safety Limiter
+  masterLimiter = actx.createDynamicsCompressor();
+  masterLimiter.threshold.value = -1.5;
+  masterLimiter.knee.value = 0;
+  masterLimiter.ratio.value = 20;
+  masterLimiter.attack.value = 0.001;
+  masterLimiter.release.value = 0.08;
+
+  masterGain = actx.createGain();
+
+  analyser = actx.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.78;
+
+  grooveGainNode = actx.createGain();
+  grooveGainNode.connect(masterComp);
+
+  masterBus.connect(driveNode);
+  driveNode.connect(masterFilter);
+  masterFilter.connect(pannerNode);
+
+  pannerNode.connect(masterComp);
+  pannerNode.connect(chorusDelay);
+  chorusDelay.connect(chorusWet);
+  chorusWet.connect(masterComp);
+
+  pannerNode.connect(delayL);
+  merger.connect(delayWet);
+  delayWet.connect(masterComp);
+
+  pannerNode.connect(reverbConv);
+  reverbConv.connect(reverbWet);
+  reverbWet.connect(masterComp);
+
+  masterComp.connect(masterLimiter);
+  masterLimiter.connect(masterGain);
+  masterGain.connect(analyser);
+  analyser.connect(actx.destination);
+
+  // On-demand Stereo PCM WAV Capture Tap (only connected while recording!)
+  wavNode = actx.createScriptProcessor(4096, 2, 2);
+  wavNode.onaudioprocess = e => {
+    e.outputBuffer.getChannelData(0).fill(0);
+    e.outputBuffer.getChannelData(1).fill(0);
+    if (!wavRecording) return;
+    const inL = e.inputBuffer.getChannelData(0);
+    const inR = e.inputBuffer.getChannelData(1);
+    wavLeftChunks.push(new Float32Array(inL));
+    wavRightChunks.push(new Float32Array(inR));
+    wavTotalSamples += inL.length;
+  };
+
+  syncAllFXFromUI();
+}
+
+let noiseBuf = null;
+function getNoiseBuf() {
+  if (noiseBuf || !actx) return noiseBuf;
+  const len = Math.floor(actx.sampleRate * 0.06);
+  noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const fadeIn = Math.min(1, i / 64);
+    d[i] = (Math.random() * 2 - 1) * fadeIn * Math.exp(-i / (len * 0.22));
+  }
+  return noiseBuf;
+}
+
+function synthVoice(midi, vel) {
+  initAudio();
+  const t = actx.currentTime;
+  const patch = document.getElementById('patch').value;
+  const f = midiToFreq(midi + transposeVal + pitchBendVal * 2);
+  const polyHeadroom = 1 / Math.sqrt(1 + activeVoices.size * 0.38);
+  const vAmp = Math.max(0.12, Math.min(1, vel)) * polyHeadroom;
+  // Gentle key-tracking attenuation for upper glassy harmonics (prevents high-octave whistling)
+  const hiKeyTame = Math.max(0.18, Math.min(1.0, 1.0 - (midi - 68) / 34));
+
+  const envGain = actx.createGain();
+  const relGain = actx.createGain();
+  relGain.gain.setValueAtTime(1.0, t);
+
+  const flt = actx.createBiquadFilter();
+  flt.type = 'lowpass';
+
+  // Isolated per-voice vibrato tap for leak-free disconnect
+  const vibTap = actx.createGain();
+  vibTap.gain.value = 1.0;
+  vibMasterGain.connect(vibTap);
+
+  const oscs = [];
+  let releaseTime = 0.42;
+
+  const addOsc = (type, freqRatio, gainVal, detuneCents = 0) => {
+    const o = actx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f * freqRatio, t);
+    o.detune.setValueAtTime(detuneCents, t);
+    vibTap.connect(o.detune);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(gainVal, t);
+    o.connect(g); g.connect(flt);
+    o.start(t);
+    oscs.push({ o, ratio: freqRatio, g });
+    return { o, g };
+  };
+
+  if (patch === 'rhodes') {
+    // Authentic Warm Fender Rhodes Mk1: silky fundamental + soft 2nd/3rd tine + key-tracked attack chime
+    releaseTime = 0.40;
+    flt.frequency.setValueAtTime(Math.min(f * (2.6 + vel * 4.6), 8800), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(f * 1.9, 380), t + 1.4);
+    addOsc('sine', 1, 0.62, 0);
+    addOsc('triangle', 1, 0.20, 2.2);
+    const tine2 = addOsc('sine', 2, 0.14 * vel, -1.8);
+    tine2.g.gain.exponentialRampToValueAtTime(0.010, t + 0.45);
+    const tine3 = addOsc('sine', 3, 0.052 * vel * vel * hiKeyTame, 1.5);
+    tine3.g.gain.exponentialRampToValueAtTime(0.0005, t + 0.20);
+    const chime = addOsc('sine', 6, 0.032 * vel * vel * hiKeyTame, 0);
+    chime.g.gain.exponentialRampToValueAtTime(0.0003, t + 0.075);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.32 * vAmp, t + 0.008);
+    envGain.gain.exponentialRampToValueAtTime(0.12 * vAmp, t + 0.85);
+    envGain.gain.exponentialRampToValueAtTime(0.0006, t + 5.2);
+  } else if (patch === 'grand') {
+    releaseTime = 0.36;
+    flt.frequency.setValueAtTime(Math.min(f * (3.5 + vel * 7.2), 12000), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(f * 1.7, 340), t + 2.1);
+    addOsc('triangle', 1, 0.46, -3.2);
+    addOsc('sawtooth', 1, 0.15, 3.2);
+    addOsc('sine', 2.0015, 0.19 * vel, 1.8);
+    const h3 = addOsc('sine', 3.004, 0.09 * vel * hiKeyTame, -2.2);
+    h3.g.gain.exponentialRampToValueAtTime(0.002, t + 0.85);
+    const nb = actx.createBufferSource(); nb.buffer = getNoiseBuf();
+    const nbf = actx.createBiquadFilter(); nbf.type = 'bandpass'; nbf.frequency.value = Math.min(f * 2.6, 2000);
+    const nbg = actx.createGain(); nbg.gain.value = 0.09 * vel;
+    nb.connect(nbf); nbf.connect(nbg); nbg.connect(flt); nb.start(t);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.35 * vAmp, t + 0.006);
+    envGain.gain.exponentialRampToValueAtTime(0.11 * vAmp, t + 1.05);
+    envGain.gain.exponentialRampToValueAtTime(0.0006, t + 5.6);
+  } else if (patch === 'wurli') {
+    releaseTime = 0.28;
+    flt.frequency.setValueAtTime(Math.min(f * (4.0 + vel * 5.8), 8200), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(f * 1.6, 340), t + 0.65);
+    addOsc('triangle', 1, 0.56, 0);
+    addOsc('square', 1, 0.13 * vel, 2);
+    const reed = addOsc('sine', 3, 0.11 * vel * hiKeyTame, -2);
+    reed.g.gain.exponentialRampToValueAtTime(0.005, t + 0.30);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.33 * vAmp, t + 0.006);
+    envGain.gain.exponentialRampToValueAtTime(0.10 * vAmp, t + 0.52);
+    envGain.gain.exponentialRampToValueAtTime(0.0006, t + 3.2);
+  } else if (patch === 'dx7') {
+    releaseTime = 0.48;
+    flt.frequency.setValueAtTime(12000, t);
+    const carrier = actx.createOscillator(); carrier.type = 'sine'; carrier.frequency.setValueAtTime(f, t);
+    const mod = actx.createOscillator(); mod.type = 'sine'; mod.frequency.setValueAtTime(f * 14, t);
+    vibTap.connect(carrier.detune);
+    vibTap.connect(mod.detune);
+    const modGain = actx.createGain();
+    modGain.gain.setValueAtTime(f * 1.8 * vel * hiKeyTame, t);
+    modGain.gain.exponentialRampToValueAtTime(Math.max(1, f * 0.03), t + 0.32);
+    mod.connect(modGain); modGain.connect(carrier.frequency);
+    const cGain = actx.createGain(); cGain.gain.value = 0.48;
+    carrier.connect(cGain); cGain.connect(flt);
+    carrier.start(t); mod.start(t);
+    oscs.push({ o: carrier, ratio: 1 }, { o: mod, ratio: 14 });
+    addOsc('sine', 1, 0.34, 4.5);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.34 * vAmp, t + 0.006);
+    envGain.gain.exponentialRampToValueAtTime(0.13 * vAmp, t + 0.95);
+    envGain.gain.exponentialRampToValueAtTime(0.0006, t + 4.5);
+  } else if (patch === 'juno') {
+    releaseTime = 0.88;
+    flt.Q.value = 2.0;
+    flt.frequency.setValueAtTime(Math.max(f * 1.4, 300), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.min(f * 5.0 + 1400, 8400), t + 0.45);
+    addOsc('sawtooth', 1, 0.28, -8);
+    addOsc('sawtooth', 1, 0.28, 8);
+    addOsc('square', 0.5, 0.16, 0);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.24 * vAmp, t + 0.14);
+  } else if (patch === 'organ') {
+    releaseTime = 0.09;
+    flt.frequency.setValueAtTime(6800, t);
+    [[0.5,0.26],[1,0.34],[1.5,0.16],[2,0.20],[3,0.08],[4,0.09]].forEach(([r, amp]) => addOsc('sine', r, amp, 0));
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.26 * vAmp, t + 0.012);
+  } else if (patch === 'clav') {
+    releaseTime = 0.14;
+    flt.Q.value = 3.8;
+    flt.frequency.setValueAtTime(Math.min(f * 8.5, 9600), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(f * 1.7, 340), t + 0.22);
+    addOsc('sawtooth', 1, 0.36, 0);
+    addOsc('square', 2, 0.17, 3);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.32 * vAmp, t + 0.005);
+    envGain.gain.exponentialRampToValueAtTime(0.05 * vAmp, t + 0.34);
+    envGain.gain.exponentialRampToValueAtTime(0.0008, t + 1.5);
+  } else {
+    releaseTime = 0.85;
+    flt.frequency.setValueAtTime(12500, t);
+    addOsc('sine', 1, 0.50, 0);
+    const b2 = addOsc('sine', 2, 0.22, 1); b2.g.gain.exponentialRampToValueAtTime(0.004, t + 1.1);
+    const b4 = addOsc('sine', 4.008, 0.12 * vel * hiKeyTame, -2); b4.g.gain.exponentialRampToValueAtTime(0.0006, t + 0.42);
+    envGain.gain.setValueAtTime(0.0, t);
+    envGain.gain.linearRampToValueAtTime(0.32 * vAmp, t + 0.005);
+    envGain.gain.exponentialRampToValueAtTime(0.09 * vAmp, t + 0.72);
+    envGain.gain.exponentialRampToValueAtTime(0.0006, t + 3.6);
+  }
+
+  flt.connect(envGain);
+  envGain.connect(relGain);
+  relGain.connect(masterBus);
+
+  const token = nextVoiceToken++;
+  return {
+    token, midi, oscs, vibTap, envGain, relGain, flt, releaseTime, stopped: false,
+    updatePitch() {
+      if (this.stopped || !actx) return;
+      const base = midiToFreq(this.midi + transposeVal + pitchBendVal * 2);
+      const now = actx.currentTime;
+      for (const item of this.oscs) item.o.frequency.setTargetAtTime(base * item.ratio, now, 0.015);
+    },
+    stop(fast = false) {
+      if (this.stopped || !actx) return;
+      this.stopped = true;
+      const now = actx.currentTime;
+      const rel = fast ? 0.032 : this.releaseTime;
+      try {
+        // Click-free release: relGain is undisturbed at 1.0, fades smoothly to exact 0.0
+        this.relGain.gain.setValueAtTime(1.0, now);
+        this.relGain.gain.exponentialRampToValueAtTime(0.0005, now + rel * 0.90);
+        this.relGain.gain.linearRampToValueAtTime(0.0, now + rel);
+        const stopAt = now + rel + 0.025;
+        for (const item of this.oscs) item.o.stop(stopAt);
+        setTimeout(() => {
+          try {
+            vibMasterGain.disconnect(this.vibTap);
+            this.vibTap.disconnect();
+            this.relGain.disconnect();
+            this.envGain.disconnect();
+            this.flt.disconnect();
+          } catch (_) {}
+        }, (rel + 0.10) * 1000);
+      } catch (_) {}
+    }
+  };
+}
+
+function getChordIntervals(mode) {
+  switch (mode) {
+    case 'maj': return [0, 4, 7];
+    case 'min': return [0, 3, 7];
+    case 'maj7': return [0, 4, 7, 11];
+    case 'min9': return [0, 3, 7, 10, 14];
+    case 'oct': return [0, 12];
+    default: return [0];
+  }
+}
+
+function noteOn(midi, vel = 0.85, source = 'user') {
+  if (midi < MIDI_MIN || midi > MIDI_MAX) return null;
+  initAudio();
+
+  if (source === 'user') {
+    const cm = document.getElementById('chord-mode').value;
+    if (cm !== 'off') {
+      for (const iv of getChordIntervals(cm)) noteOn(midi + iv, vel * (iv ? 0.82 : 1), 'chord');
+      return null;
+    }
+  }
+
+  const arpActive = document.getElementById('arp-mode').value !== 'off';
+  if (arpActive && (source === 'user' || source === 'chord')) {
+    heldKeys.add(midi);
+    arpLatchedKeys.delete(midi);
+    const n = byMidi(midi);
+    if (n) { n.targetPress = 1; flashKeyHint(midi, true); }
+    updateChordDisplay();
+    return null;
+  }
+
+  if (activeVoices.has(midi)) {
+    activeVoices.get(midi).stop(true);
+    activeVoices.delete(midi);
+  }
+  const voice = synthVoice(midi, Math.max(0.15, Math.min(1, vel)));
+  activeVoices.set(midi, voice);
+  if (source !== 'arp') heldKeys.add(midi);
+  sustainedKeys.delete(midi);
+
+  if (isRecording && source !== 'playback') {
+    const now = performance.now() - recStartTime;
+    if (recOpenNotes.has(midi)) {
+      const prev = recOpenNotes.get(midi);
+      prev.end = Math.max(prev.start + 40, now);
+      recEvents.push(prev);
+    }
+    recOpenNotes.set(midi, { midi, vel, start: now, end: now + 350 });
+    updateRecLabel();
+  }
+
+  const n = byMidi(midi);
+  if (n) {
+    n.glow = Math.min(1.15, 0.60 + vel * 0.55);
+    n.targetPress = 1;
+    lastNoteName = n.name;
+    spawnSparkBurst(n.x, n.black ? 0.5 : 0.25, getKeyColorHex(n));
+    pushBgPulse((n.x + KEYBED_WIDTH * 0.5) / KEYBED_WIDTH, n.hue, vel);
+    flashKeyHint(midi, true);
+  }
+  updateChordDisplay();
+  return voice.token;
+}
+
+function noteOff(midi, source = 'user', expectedToken = null) {
+  if (midi < MIDI_MIN || midi > MIDI_MAX) return;
+  if (source === 'user') {
+    const cm = document.getElementById('chord-mode').value;
+    if (cm !== 'off') {
+      for (const iv of getChordIntervals(cm)) noteOff(midi + iv, 'chord');
+      return;
+    }
+  }
+
+  // If a newer retriggered voice now owns this key, ignore stale scheduled noteOff
+  const curVoice = activeVoices.get(midi);
+  if (expectedToken !== null && (!curVoice || curVoice.token !== expectedToken)) {
+    return;
+  }
+
+  const arpActive = document.getElementById('arp-mode').value !== 'off';
+  if (arpActive && (source === 'user' || source === 'chord')) {
+    heldKeys.delete(midi);
+    if (sustainDown) arpLatchedKeys.add(midi);
+    const n = byMidi(midi);
+    if (n) { n.targetPress = 0; flashKeyHint(midi, false); }
+    updateChordDisplay();
+    return;
+  }
+
+  if (source !== 'arp') heldKeys.delete(midi);
+
+  if (isRecording && source !== 'playback' && recOpenNotes.has(midi)) {
+    const ev = recOpenNotes.get(midi);
+    ev.end = Math.max(ev.start + 55, performance.now() - recStartTime);
+    recEvents.push(ev);
+    recOpenNotes.delete(midi);
+    updateRecLabel();
+  }
+
+  const n = byMidi(midi);
+  if (n && !heldKeys.has(midi)) {
+    n.targetPress = 0;
+    flashKeyHint(midi, false);
+  }
+
+  if (sustainDown && source !== 'arp') {
+    if (activeVoices.has(midi)) sustainedKeys.add(midi);
+  } else {
+    if (activeVoices.has(midi)) {
+      activeVoices.get(midi).stop(false);
+      activeVoices.delete(midi);
+    }
+  }
+  updateChordDisplay();
+}
+
+function setSustain(down, recordIt = true) {
+  if (sustainDown === down) return;
+  sustainDown = down;
+  document.getElementById('sustain-btn').classList.toggle('active', down);
+  if (isRecording && recordIt) {
+    recCCEvents.push({ time: performance.now() - recStartTime, val: down ? 127 : 0 });
+  }
+  if (!down) {
+    arpLatchedKeys.clear();
+    for (const m of sustainedKeys) {
+      if (!heldKeys.has(m) && activeVoices.has(m)) {
+        activeVoices.get(m).stop(false);
+        activeVoices.delete(m);
+      }
+    }
+    sustainedKeys.clear();
+    updateChordDisplay();
+  }
+}
+
+function panicAllOff() {
+  for (const v of activeVoices.values()) v.stop(true);
+  activeVoices.clear();
+  heldKeys.clear();
+  sustainedKeys.clear();
+  arpLatchedKeys.clear();
+  arpCurrentMidi = null;
+  arpCurrentToken = null;
+  for (const n of notes) { n.targetPress = 0; n.guide = 0; }
+  for (const el of hintEls.values()) el.classList.remove('lit');
+  updateChordDisplay();
+}
+
+function updateChordDisplay() {
+  const sounding = new Set([...heldKeys, ...sustainedKeys, ...arpLatchedKeys]);
+  currentChordLabel = detectChord(sounding);
+  document.getElementById('chord-badge').textContent = currentChordLabel;
+}
+
+/* ============================================================================
+   3. ARPEGGIATOR & PROCEDURAL GROOVE DRUM MACHINE
+   ============================================================================ */
+let arpStep = 0, arpTimer = null, arpCurrentMidi = null, arpCurrentToken = null, arpGateTimer = null;
+function tickArp() {
+  const mode = document.getElementById('arp-mode').value;
+  const arpSet = new Set([...heldKeys, ...arpLatchedKeys]);
+  if (mode === 'off' || arpSet.size === 0) {
+    if (arpCurrentMidi !== null) {
+      noteOff(arpCurrentMidi, 'arp', arpCurrentToken);
+      arpCurrentMidi = null; arpCurrentToken = null;
+    }
+    return;
+  }
+  const pool = [...arpSet].sort((a,b) => a - b);
+  let seq = pool;
+  if (mode === 'down') seq = [...pool].reverse();
+  else if (mode === 'updown' && pool.length > 1) seq = [...pool, ...pool.slice(1, -1).reverse()];
+
+  const m = (mode === 'rand')
+    ? pool[Math.floor(Math.random() * pool.length)]
+    : seq[arpStep++ % seq.length];
+
+  if (arpCurrentMidi !== null) noteOff(arpCurrentMidi, 'arp', arpCurrentToken);
+  const tok = noteOn(m, 0.78, 'arp');
+  arpCurrentMidi = m;
+  arpCurrentToken = tok;
+
+  const bpm = +document.getElementById('bpm').value;
+  const gateMs = (60 / bpm / 4) * 780;
+  if (arpGateTimer) clearTimeout(arpGateTimer);
+  arpGateTimer = setTimeout(() => {
+    if (arpCurrentToken === tok) {
+      noteOff(m, 'arp', tok);
+      arpCurrentMidi = null; arpCurrentToken = null;
+    }
+  }, gateMs);
+}
+function restartArpClock() {
+  if (arpTimer) clearInterval(arpTimer);
+  const bpm = +document.getElementById('bpm').value;
+  arpTimer = setInterval(tickArp, (60 / bpm / 4) * 1000);
+}
+restartArpClock();
+
+function playDrum(type, time, accent = 1) {
+  if (!actx) return;
+  if (type === 'kick') {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.setValueAtTime(135, time);
+    o.frequency.exponentialRampToValueAtTime(40, time + 0.11);
+    g.gain.setValueAtTime(0.0, time);
+    g.gain.linearRampToValueAtTime(0.58 * accent, time + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.001, time + 0.30);
+    g.gain.linearRampToValueAtTime(0.0, time + 0.31);
+    o.connect(g); g.connect(grooveGainNode); o.start(time); o.stop(time + 0.32);
+  } else if (type === 'snare') {
+    const nb = actx.createBufferSource(); nb.buffer = getNoiseBuf();
+    const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
+    const ng = actx.createGain(); ng.gain.setValueAtTime(0.32 * accent, time);
+    ng.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
+    nb.connect(hp); hp.connect(ng); ng.connect(grooveGainNode); nb.start(time);
+    const o = actx.createOscillator(), og = actx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(190, time); o.frequency.exponentialRampToValueAtTime(115, time + 0.08);
+    og.gain.setValueAtTime(0.28 * accent, time); og.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+    o.connect(og); og.connect(grooveGainNode); o.start(time); o.stop(time + 0.11);
+  } else if (type === 'hat') {
+    const nb = actx.createBufferSource(); nb.buffer = getNoiseBuf();
+    const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7200;
+    const ng = actx.createGain(); ng.gain.setValueAtTime(0.18 * accent, time);
+    ng.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+    nb.connect(hp); hp.connect(ng); ng.connect(grooveGainNode); nb.start(time);
+  } else if (type === 'click') {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(accent > 0.9 ? 1400 : 950, time);
+    g.gain.setValueAtTime(0.0, time);
+    g.gain.linearRampToValueAtTime(0.25 * accent, time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+    o.connect(g); g.connect(grooveGainNode); o.start(time); o.stop(time + 0.05);
+  }
+}
+
+const GROOVES = {
+  house: { kick:[0,4,8,12], snare:[4,12], hat:[2,6,10,14] },
+  lofi:  { kick:[0,7,10], snare:[4,12], hat:[0,2,4,6,8,10,12,14] },
+  jazz:  { kick:[0,10], snare:[4,12], hat:[0,3,4,7,8,11,12,15] },
+  synth: { kick:[0,4,8,12], snare:[4,12], hat:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] },
+  metro: { click:[0,4,8,12] }
+};
+let groovePlaying = false, grooveStep = 0, grooveNextTime = 0, grooveTimer = null;
+function scheduleGroove() {
+  if (!groovePlaying || !actx) return;
+  const style = document.getElementById('groove-sel').value;
+  if (style === 'off') { toggleGroove(false); return; }
+  const pat = GROOVES[style];
+  const bpm = +document.getElementById('bpm').value;
+  const sec16 = 60 / bpm / 4;
+  while (grooveNextTime < actx.currentTime + 0.12) {
+    const s = grooveStep % 16;
+    if (pat.kick && pat.kick.includes(s)) playDrum('kick', grooveNextTime, s === 0 ? 1.0 : 0.85);
+    if (pat.snare && pat.snare.includes(s)) playDrum('snare', grooveNextTime, 0.9);
+    if (pat.hat && pat.hat.includes(s)) playDrum('hat', grooveNextTime, s % 4 === 2 ? 0.9 : 0.5);
+    if (pat.click && pat.click.includes(s)) playDrum('click', grooveNextTime, s === 0 ? 1.0 : 0.65);
+    grooveNextTime += sec16;
+    grooveStep++;
+  }
+}
+function toggleGroove(force) {
+  initAudio();
+  groovePlaying = (force !== undefined) ? force : !groovePlaying;
+  const btn = document.getElementById('groove-toggle');
+  if (groovePlaying) {
+    if (document.getElementById('groove-sel').value === 'off') document.getElementById('groove-sel').value = 'house';
+    grooveStep = 0; grooveNextTime = actx.currentTime + 0.04;
+    if (grooveTimer) clearInterval(grooveTimer);
+    grooveTimer = setInterval(scheduleGroove, 25);
+    btn.textContent = '■ Stop Beat'; btn.classList.add('active');
+  } else {
+    if (grooveTimer) clearInterval(grooveTimer);
+    btn.textContent = '▶ Start Beat'; btn.classList.remove('active');
+  }
+}
+
+/* ============================================================================
+   4. THREE.JS SCENE, 3D STAGE PIANO, GLSL SHADERS & MULTI-PASS BLOOM
+   ============================================================================ */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.autoClear = false;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 160);
+
+const audioTexData = new Uint8Array(256 * 4);
+const audioTex = new THREE.DataTexture(audioTexData, 256, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+audioTex.minFilter = THREE.LinearFilter;
+audioTex.magFilter = THREE.LinearFilter;
+
+/* ---------- A. WINAMP-STYLE REACTIVE BACKGROUND SHADER (5 PLUGINS) ---------- */
+const bgScene = new THREE.Scene();
+const bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const MAX_PULSES = 16;
+const pulseVecs = Array.from({ length: MAX_PULSES }, () => new THREE.Vector4(-10, -100, 0, 0));
+let pulseCursor = 0;
+let shaderClockTime = 0;
+
+function pushBgPulse(normX, hue, vel) {
+  pulseVecs[pulseCursor % MAX_PULSES].set(normX, shaderClockTime, hue, vel);
+  pulseCursor++;
+}
+
+const bgUniforms = {
+  uTime: { value: 0 },
+  uRes: { value: new THREE.Vector2(1280, 720) },
+  uAudioTex: { value: audioTex },
+  uBass: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 }, uEnergy: { value: 0 },
+  uMode: { value: 0 }, uIntensity: { value: 1.0 },
+  uPulses: { value: pulseVecs }
+};
+
+const bgMat = new THREE.ShaderMaterial({
+  uniforms: bgUniforms,
+  depthWrite: false,
+  depthTest: false,
+  vertexShader: `void main() { gl_Position = vec4(position.xy, 0.999, 1.0); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform float uTime, uBass, uMid, uHigh, uEnergy, uIntensity;
+    uniform int uMode;
+    uniform vec2 uRes;
+    uniform sampler2D uAudioTex;
+    uniform vec4 uPulses[16];
+
+    vec3 hsv2rgb(vec3 c) {
+      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+    }
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) { v += a * noise(p); p = rot * p * 2.05; a *= 0.5; }
+      return v;
+    }
+
+    void main() {
+      vec2 uv = gl_FragCoord.xy / uRes;
+      vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+      float t = uTime;
+      vec3 col = vec3(0.0);
+
+      float fftX = texture2D(uAudioTex, vec2(clamp(abs(p.x) * 0.8, 0.01, 0.99), 0.5)).g;
+      float waveY = (texture2D(uAudioTex, vec2(uv.x, 0.5)).r - 0.5) * 2.0;
+
+      if (uMode == 0) {
+        vec2 q = p - vec2(0.0, 0.14);
+        float r = length(q) + 0.001;
+        float a = atan(q.y, q.x);
+        float swirl = a + 1.4 / (r + 0.35) + t * 0.25 + uBass * 0.55;
+        float fVal = texture2D(uAudioTex, vec2(fract(abs(a) / 3.14159), 0.5)).g;
+        float tunnel = sin(6.0 / (r + 0.18) - t * 2.4 - uBass * 3.5);
+        float web = fbm(vec2(swirl * 1.8, 2.2 / (r + 0.25) - t * 0.7));
+        float plasma = smoothstep(0.25, 0.95, web * (0.65 + fVal * 1.05));
+        vec3 c1 = hsv2rgb(vec3(fract(0.58 + t * 0.03 + r * 0.35), 0.85, 0.85));
+        vec3 c2 = hsv2rgb(vec3(fract(0.85 - t * 0.04 + web * 0.3), 0.9, 1.0));
+        col += mix(c1, c2, plasma) * (0.14 + plasma * 0.52) * exp(-r * 0.7);
+        col += vec3(0.25, 0.75, 1.0) * smoothstep(0.82, 1.0, tunnel) * exp(-r * 1.1) * (0.2 + uBass * 0.8);
+        float ringR = 0.24 + fVal * 0.13 + uBass * 0.07;
+        col += vec3(0.35, 0.9, 1.0) * exp(-abs(r - ringR) * 42.0) * (0.42 + uEnergy * 1.1);
+      } else if (uMode == 1) {
+        vec2 q = p * vec2(1.1, 1.4) + vec2(0.0, -0.15);
+        float n1 = fbm(q * 2.1 + vec2(t * 0.12, -t * 0.08));
+        float n2 = fbm(q * 3.4 + vec2(n1 * 2.2, t * 0.18));
+        float ribbon = pow(smoothstep(0.28, 0.88, n2), 2.1);
+        vec3 irid = hsv2rgb(vec3(fract(0.52 + n1 * 0.65 + n2 * 0.4 + t * 0.025), 0.82, 0.92));
+        col += irid * ribbon * (0.40 + uMid * 0.85 + uBass * 0.55);
+        float specBar = smoothstep(0.32, 0.0, abs(uv.y - (0.56 + fftX * 0.20)));
+        col += hsv2rgb(vec3(fract(uv.x * 0.7 + t * 0.05), 0.8, 0.9)) * specBar * fftX * 0.42;
+      } else if (uMode == 2) {
+        float horizon = 0.48;
+        if (uv.y < horizon) {
+          float dy = max(horizon - uv.y, 0.006);
+          vec2 gp = vec2(p.x / dy * 0.55, 0.45 / dy + t * 1.6);
+          vec2 fw = vec2(0.018 / dy, 0.028 / dy);
+          vec2 grid = abs(fract(gp - 0.5) - 0.5) / max(fw, vec2(0.02));
+          float line = 1.0 - min(min(grid.x, grid.y), 1.0);
+          float fade = smoothstep(0.0, 0.22, dy) * exp(-dy * 1.25);
+          col += vec3(0.18, 0.55, 1.0) * line * fade * (0.55 + uBass * 0.80);
+        } else {
+          vec2 sunP = p - vec2(0.0, 0.18);
+          float sr = length(sunP);
+          float sun = smoothstep(0.23 + uBass * 0.035, 0.21 + uBass * 0.035, sr);
+          float stripes = smoothstep(-0.2, 0.3, sin(sunP.y * 95.0 - t * 2.0));
+          col += mix(vec3(0.95, 0.18, 0.52), vec3(0.95, 0.72, 0.20), clamp((sunP.y + 0.22) * 2.4, 0.0, 1.0)) * sun * (0.48 + 0.40 * stripes);
+          col += vec3(0.42, 0.10, 0.62) * exp(-sr * 3.5) * (0.38 + uBass * 0.72);
+        }
+        float oscDist = abs(uv.y - (0.64 + waveY * 0.14 * (0.38 + uEnergy * 1.3)));
+        col += vec3(0.25, 0.95, 1.0) * exp(-oscDist * 75.0) * 1.0;
+        col += vec3(0.85, 0.3, 1.0) * exp(-oscDist * 22.0) * 0.32;
+      } else if (uMode == 3) {
+        vec2 q = p - vec2(0.0, 0.14);
+        float r = length(q);
+        float a = atan(q.y, q.x);
+        float sym = 6.0 + floor(uMid * 4.0) * 2.0;
+        float cym = cos(sym * a + t * 0.5) * sin(r * (18.0 + uBass * 12.0) - t * 2.4)
+                  + sin((sym * 0.5) * a - t * 0.35) * cos(r * 12.0 + t * 1.4);
+        float nodes = exp(-abs(cym) * 6.5) * exp(-r * 1.5);
+        float fftR = texture2D(uAudioTex, vec2(clamp(r * 1.4, 0.01, 0.99), 0.5)).g;
+        vec3 hueCol = hsv2rgb(vec3(fract(0.55 + r * 0.6 + t * 0.04), 0.85, 0.95));
+        col += hueCol * nodes * (0.60 + fftR * 1.35);
+        col += vec3(0.95, 0.55, 0.95) * exp(-abs(r - (0.18 + fftR * 0.18)) * 35.0) * (0.28 + uHigh * 1.0);
+      } else {
+        vec2 q = p - vec2(0.0, 0.16);
+        float r = length(q);
+        float a = atan(q.y, q.x);
+        float fBin = texture2D(uAudioTex, vec2(fract((a + 3.14159) / 6.28318), 0.5)).g;
+        float photonR = 0.21 + uBass * 0.032 + fBin * 0.038;
+        float ring = exp(-abs(r - photonR) * 48.0);
+        float disk = exp(-abs(q.y * 3.8 + sin(q.x * 8.0 - t * 2.0) * 0.04) * 18.0) * smoothstep(0.18, 0.26, r) * exp(-r * 2.2);
+        vec3 acc = mix(vec3(0.15, 0.55, 1.0), vec3(1.0, 0.45, 0.15), clamp(fBin * 1.35, 0.0, 1.0));
+        col += acc * ring * (0.68 + uEnergy * 1.3);
+        col += vec3(0.4, 0.72, 1.0) * disk * (0.48 + uMid * 1.1);
+        col *= smoothstep(0.175, 0.20, r);
+      }
+
+      for (int i = 0; i < 16; i++) {
+        vec4 pl = uPulses[i];
+        float age = t - pl.y;
+        if (age > 0.0 && age < 2.5 && pl.w > 0.01) {
+          vec2 center = vec2((pl.x - 0.5) * (uRes.x / uRes.y) * 0.85, -0.08 + age * 0.16);
+          float d = length((p - center) * vec2(1.0, 1.45));
+          float ring = smoothstep(0.032, 0.0, abs(d - age * 0.48)) * exp(-age * 1.55);
+          float orb = exp(-d * 9.5) * exp(-age * 2.6);
+          vec3 pCol = hsv2rgb(vec3(pl.z, 0.85, 0.95));
+          col += pCol * (ring * 0.72 + orb * 0.65) * pl.w;
+        }
+      }
+
+      col *= uIntensity;
+      col *= smoothstep(0.0, 0.35, uv.y) * 0.85 + 0.15;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat));
+
+/* ---------- B. SCENE LIGHTING & REFLECTIVE STAGE FLOOR ---------- */
+scene.add(new THREE.AmbientLight(0x4b6090, 0.62));
+const keyLight = new THREE.DirectionalLight(0xdceaff, 1.30);
+keyLight.position.set(5, 14, 10); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x4c90ff, 0.88);
+rimLight.position.set(-10, 8, -9); scene.add(rimLight);
+const warmFill = new THREE.PointLight(0xff66aa, 0.72, 28);
+warmFill.position.set(8, 5, -4); scene.add(warmFill);
+
+const floorMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uTime: { value: 0 }, uEnergy: { value: 0 } },
+  vertexShader: `varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+  fragmentShader: `
+    varying vec3 vW; uniform float uTime, uEnergy;
+    void main() {
+      float d = length(vW.xz * vec2(0.06, 0.11));
+      float glow = exp(-d * 2.2) * (0.14 + uEnergy * 0.24);
+      vec2 g = abs(fract(vW.xz * 0.5 - 0.5) - 0.5);
+      float line = smoothstep(0.025, 0.0, min(g.x, g.y)) * exp(-d * 2.6) * 0.18;
+      vec3 col = vec3(0.06, 0.12, 0.26) * glow + vec3(0.22, 0.55, 1.0) * line;
+      gl_FragColor = vec4(col, clamp(glow + line, 0.0, 0.85));
+    }
+  `
+});
+const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(64, 40), floorMat);
+floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.set(0, -1.65, 0);
+scene.add(floorMesh);
+
+/* ---------- C. 3D STAGE ELECTRIC PIANO CHASSIS & INTERACTIVE HARDWARE ---------- */
+const pianoRoot = new THREE.Group();
+scene.add(pianoRoot);
+
+const matBody = new THREE.MeshStandardMaterial({ color: 0x0d111d, roughness: 0.34, metalness: 0.72 });
+const matPanel = new THREE.MeshStandardMaterial({ color: 0x151c2e, roughness: 0.42, metalness: 0.62 });
+const matWood = new THREE.MeshStandardMaterial({ color: 0x3b1e11, roughness: 0.38, metalness: 0.12 });
+const matChrome = new THREE.MeshStandardMaterial({ color: 0xb8c8e8, roughness: 0.18, metalness: 0.92 });
+const matAccent = new THREE.MeshBasicMaterial({ color: 0x35d4ff });
+
+const chassisW = KEYBED_WIDTH + 1.9;
+const chassisOffsetX = -0.65;
+
+const lowerBase = new THREE.Mesh(new THREE.BoxGeometry(chassisW, 0.68, 4.75), matBody);
+lowerBase.position.set(chassisOffsetX, -0.44, -0.78); pianoRoot.add(lowerBase);
+
+const topDeck = new THREE.Mesh(new THREE.BoxGeometry(chassisW - 0.16, 0.72, 2.25), matPanel);
+topDeck.position.set(chassisOffsetX, 0.26, -2.02); pianoRoot.add(topDeck);
+
+const leftCheek = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.38, 4.95), matWood);
+leftCheek.position.set(chassisOffsetX - chassisW * 0.5 - 0.14, -0.05, -0.78); pianoRoot.add(leftCheek);
+
+const rightCheek = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.38, 4.95), matWood);
+rightCheek.position.set(chassisOffsetX + chassisW * 0.5 + 0.14, -0.05, -0.78); pianoRoot.add(rightCheek);
+
+const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(KEYBED_WIDTH + 0.1, 0.055, 0.08), matAccent);
+ledStrip.position.set(0, 0.36, -0.92); pianoRoot.add(ledStrip);
+
+const feltStrip = new THREE.Mesh(new THREE.BoxGeometry(KEYBED_WIDTH, 0.04, 0.12),
+  new THREE.MeshBasicMaterial({ color: 0x991632 }));
+feltStrip.position.set(0, 0.18, -0.96); pianoRoot.add(feltStrip);
+
+const legGeo = new THREE.CylinderGeometry(0.09, 0.06, 2.1, 14);
+[[-chassisW * 0.42, -1.6], [chassisW * 0.42, -1.6], [-chassisW * 0.42, 0.4], [chassisW * 0.42, 0.4]].forEach(([lx, lz]) => {
+  const leg = new THREE.Mesh(legGeo, matChrome);
+  leg.position.set(lx + chassisOffsetX, -1.45, lz);
+  pianoRoot.add(leg);
+});
+
+const wheelBaseX = -KEYBED_WIDTH * 0.5 - 0.78;
+const wheelRecess = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 1.7), matBody);
+wheelRecess.position.set(wheelBaseX, 0.02, 0.15); pianoRoot.add(wheelRecess);
+
+const interactiveHW = [];
+function makeWheel(xOff, glowCol, role) {
+  const grp = new THREE.Group();
+  grp.position.set(wheelBaseX + xOff, 0.06, 0.15);
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 24),
+    new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.4, metalness: 0.5 }));
+  wheel.rotation.z = Math.PI / 2;
+  wheel.userData.hw = role;
+  grp.add(wheel);
+  const notch = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.12),
+    new THREE.MeshBasicMaterial({ color: glowCol }));
+  notch.position.set(0, 0.33, 0);
+  notch.userData.hw = role;
+  grp.add(notch);
+  interactiveHW.push(wheel, notch);
+  pianoRoot.add(grp);
+  return grp;
+}
+const pitchWheel3D = makeWheel(-0.26, 0x3ef0ff, 'pitch');
+const modWheel3D = makeWheel(0.26, 0xff4cb8, 'mod');
+
+const knobMeshes = [];
+const knobGeo = new THREE.CylinderGeometry(0.16, 0.19, 0.22, 20);
+const knobCapGeo = new THREE.BoxGeometry(0.035, 0.04, 0.14);
+[-7.8, -6.9, -6.0, -5.1, -4.2, 4.2, 5.1, 6.0, 6.9, 7.8].forEach((kx, idx) => {
+  const kGrp = new THREE.Group();
+  kGrp.position.set(kx, 0.71, -1.85);
+  const body = new THREE.Mesh(knobGeo, matChrome);
+  const pointer = new THREE.Mesh(knobCapGeo, new THREE.MeshBasicMaterial({ color: idx < 5 ? 0x4ef5ff : 0xff66cc }));
+  pointer.position.set(0, 0.11, -0.05);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.20, 0.24, 24),
+    new THREE.MeshBasicMaterial({ color: idx < 5 ? 0x2a88ff : 0xcc44ff, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.08;
+  kGrp.add(body, pointer, ring);
+  pianoRoot.add(kGrp);
+  knobMeshes.push(kGrp);
+});
+
+// 3D Live OLED Display — Seamless Angled Console Pod
+const oledCanvas = document.createElement('canvas');
+oledCanvas.width = 512; oledCanvas.height = 160;
+const oledCtx = oledCanvas.getContext('2d');
+const oledTex = new THREE.CanvasTexture(oledCanvas);
+oledTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+const oledPod = new THREE.Group();
+oledPod.position.set(0, 0.625, -1.28);
+oledPod.rotation.x = 0.36;
+
+const oledBezel = new THREE.Mesh(new THREE.BoxGeometry(4.62, 0.68, 1.48), matBody);
+oledBezel.position.set(0, -0.26, -0.74);
+oledPod.add(oledBezel);
+
+const oledTrim = new THREE.Mesh(
+  new THREE.BoxGeometry(4.44, 0.02, 1.34),
+  new THREE.MeshBasicMaterial({ color: 0x2268b8 })
+);
+oledTrim.position.set(0, 0.078, -0.74);
+oledPod.add(oledTrim);
+
+const oledMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(4.32, 1.24),
+  new THREE.MeshBasicMaterial({ map: oledTex })
+);
+oledMesh.rotation.x = -Math.PI / 2;
+oledMesh.position.set(0, 0.094, -0.74);
+oledPod.add(oledMesh);
+pianoRoot.add(oledPod);
+
+const pedalGroup = new THREE.Group();
+pedalGroup.position.set(0.6, -1.56, 1.5);
+const pedalBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 1.5), matBody);
+pedalBase.userData.hw = 'pedal';
+const pedalTonguePivot = new THREE.Group();
+pedalTonguePivot.position.set(0, 0.08, -0.55);
+const pedalTongue = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 1.35), matChrome);
+pedalTongue.position.set(0, 0.08, 0.65);
+pedalTongue.userData.hw = 'pedal';
+pedalTonguePivot.add(pedalTongue);
+pedalGroup.add(pedalBase, pedalTonguePivot);
+interactiveHW.push(pedalBase, pedalTongue);
+pianoRoot.add(pedalGroup);
+
+/* ---------- D. CUSTOM GLSL 61-KEY PIANO KEYBED ---------- */
+const PALETTES = {
+  bismuth: h => new THREE.Color().setHSL((0.52 + h * 0.45) % 1, 0.90, 0.56),
+  cyan:    h => new THREE.Color().setHSL(0.54 + (h % 0.5) * 0.35, 0.92, 0.56),
+  rhodes:  h => new THREE.Color().setHSL(0.06 + (h % 0.5) * 0.12, 0.92, 0.54),
+  cyber:   h => new THREE.Color().setHSL((0.82 + h * 0.35) % 1, 0.94, 0.56)
+};
+function getKeyColor(n) { return (PALETTES[document.getElementById('palette').value] || PALETTES.bismuth)(n.hue); }
+function getKeyColorHex(n) { return getKeyColor(n).getHex(); }
+
+const keyVert = `
+  varying vec3 vN, vW; varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vW = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+const keyFrag = `
+  precision highp float;
+  uniform float uGlow, uGuide, uTime, uBlack;
+  uniform vec3 uBase, uGlowColor;
+  varying vec3 vN, vW; varying vec2 vUv;
+  void main() {
+    vec3 N = normalize(vN);
+    vec3 L1 = normalize(vec3(0.35, 1.0, 0.65));
+    vec3 L2 = normalize(vec3(-0.6, 0.7, -0.5));
+    vec3 V = normalize(cameraPosition - vW);
+    float diff = max(dot(N, L1), 0.0) * 0.62 + max(dot(N, L2), 0.0) * 0.24 + 0.30;
+    vec3 H = normalize(L1 + V);
+    float spec = pow(max(dot(N, H), 0.0), mix(48.0, 96.0, uBlack)) * mix(0.42, 0.85, uBlack);
+    float fres = pow(1.0 - max(dot(V, N), 0.0), 2.4);
+
+    vec3 col = uBase * diff + vec3(0.85, 0.92, 1.0) * spec;
+    float wave = 0.88 + 0.20 * sin(uTime * 18.0 + vW.x * 2.5);
+    col += uGlowColor * uGlow * (1.15 * wave + max(N.y, 0.0) * 0.62);
+    col += uGlowColor * fres * (0.08 + uGlow * 1.25);
+
+    float edge = smoothstep(0.08, 0.0, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
+    col += mix(vec3(0.10, 0.14, 0.22), uGlowColor, clamp(uGlow, 0.0, 1.0)) * edge * 0.20;
+
+    float gShim = uGuide * (0.40 + 0.30 * sin(uTime * 7.5));
+    col += vec3(0.18, 0.95, 0.62) * gShim;
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const keyMeshes = [];
+const whiteGeo = new THREE.BoxGeometry(0.49, 0.24, 2.55);
+const blackGeo = new THREE.BoxGeometry(0.30, 0.31, 1.56);
+
+function makeHaloTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.28, 'rgba(170,220,255,0.52)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const haloTex = makeHaloTex();
+
+for (const n of notes) {
+  const pivot = new THREE.Group();
+  pivot.position.set(n.x, n.black ? 0.24 : 0.02, -0.92);
+
+  const col = getKeyColor(n);
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: keyVert, fragmentShader: keyFrag,
+    uniforms: {
+      uGlow: { value: 0 }, uGuide: { value: 0 }, uTime: { value: 0 },
+      uBlack: { value: n.black ? 1.0 : 0.0 },
+      uBase: { value: n.black ? new THREE.Color(0.045, 0.048, 0.075) : new THREE.Color(0.84, 0.86, 0.91) },
+      uGlowColor: { value: col.clone() }
+    }
+  });
+  const mesh = new THREE.Mesh(n.black ? blackGeo : whiteGeo, mat);
+  mesh.position.set(0, 0, n.black ? 0.78 : 1.28);
+  mesh.userData.note = n;
+  pivot.add(mesh);
+  pianoRoot.add(pivot);
+  keyMeshes.push(mesh);
+  n.pivot = pivot; n.mesh = mesh;
+
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex, color: col, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  halo.position.set(n.x, n.black ? 0.56 : 0.32, n.black ? -0.1 : 0.55);
+  halo.scale.set(0.9, 0.9, 1);
+  pianoRoot.add(halo);
+  n.halo = halo;
+}
+
+function refreshKeyPalettes() {
+  for (const n of notes) {
+    const c = getKeyColor(n);
+    n.mesh.material.uniforms.uGlowColor.value.copy(c);
+    n.halo.material.color.copy(c);
+  }
+}
+
+/* ---------- E. 3D HOLOGRAPHIC FFT SPECTRUM ANALYZER ---------- */
+const SPEC_BARS = 48;
+const specBars = [];
+const specGeo = new THREE.BoxGeometry(0.28, 1.0, 0.08);
+specGeo.translate(0, 0.5, 0);
+for (let i = 0; i < SPEC_BARS; i++) {
+  const frac = i / (SPEC_BARS - 1);
+  const c = new THREE.Color().setHSL(0.53 + frac * 0.36, 0.92, 0.58);
+  const m = new THREE.Mesh(specGeo, new THREE.MeshBasicMaterial({
+    color: c, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  m.position.set((frac - 0.5) * (KEYBED_WIDTH - 0.8), 0.78, -3.15);
+  m.scale.y = 0.08;
+  pianoRoot.add(m);
+  specBars.push(m);
+}
+
+/* ---------- F. SPARK PARTICLES & KEY-SURFACE-CLIPPED WATERFALL NOTES ---------- */
+const MAX_SPARKS = 280;
+const sparkPos = new Float32Array(MAX_SPARKS * 3);
+const sparkCol = new Float32Array(MAX_SPARKS * 3);
+const sparkVel = new Float32Array(MAX_SPARKS * 3);
+const sparkLife = new Float32Array(MAX_SPARKS);
+let sparkHead = 0;
+for (let i = 0; i < MAX_SPARKS; i++) sparkPos[i * 3 + 1] = -999;
+
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+scene.add(new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+  size: 0.14, vertexColors: true, transparent: true, opacity: 0.92,
+  blending: THREE.AdditiveBlending, depthWrite: false
+})));
+
+function spawnSparkBurst(x, y, hex) {
+  const c = new THREE.Color(hex);
+  for (let i = 0; i < 14; i++) {
+    const idx = sparkHead++ % MAX_SPARKS;
+    sparkPos[idx*3] = x + (Math.random() - 0.5) * 0.25;
+    sparkPos[idx*3+1] = y + 0.15;
+    sparkPos[idx*3+2] = 0.3 + (Math.random() - 0.5) * 0.4;
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 0.4 + Math.random() * 1.3;
+    sparkVel[idx*3] = Math.cos(ang) * spd * 0.5;
+    sparkVel[idx*3+1] = 1.5 + Math.random() * 2.5;
+    sparkVel[idx*3+2] = Math.sin(ang) * spd * 0.4 - 0.35;
+    sparkCol[idx*3] = c.r; sparkCol[idx*3+1] = c.g; sparkCol[idx*3+2] = c.b;
+    sparkLife[idx] = 1.0;
+  }
+}
+
+function updateSparks(dt) {
+  for (let i = 0; i < MAX_SPARKS; i++) {
+    if (sparkLife[i] <= 0) { sparkPos[i*3+1] = -999; continue; }
+    sparkLife[i] -= dt * 1.25;
+    sparkPos[i*3] += sparkVel[i*3] * dt;
+    sparkPos[i*3+1] += sparkVel[i*3+1] * dt;
+    sparkPos[i*3+2] += sparkVel[i*3+2] * dt;
+    sparkVel[i*3+1] -= dt * 2.4;
+    sparkCol[i*3] *= 0.984; sparkCol[i*3+1] *= 0.984; sparkCol[i*3+2] *= 0.984;
+    if (sparkLife[i] <= 0.01) sparkPos[i*3+1] = -999;
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+  sparkGeo.attributes.color.needsUpdate = true;
+}
+
+const fallingBars = [];
+let showFalling = true;
+const barUnitGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function spawnFallingNote(midi, leadSec, durSec) {
+  if (!showFalling) return;
+  const n = byMidi(midi);
+  if (!n) return;
+  const speed = 5.4;
+  const origLen = Math.max(0.28, durSec * speed);
+  const keyY = n.black ? 0.40 : 0.15;
+  const w = n.black ? 0.28 : 0.44;
+  const col = getKeyColor(n);
+  const mesh = new THREE.Mesh(
+    barUnitGeo,
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending })
+  );
+  const botY = keyY + leadSec * speed;
+  const topY = botY + origLen;
+  mesh.scale.set(w, origLen, 0.16);
+  mesh.position.set(n.x, (botY + topY) * 0.5, n.black ? -0.15 : 0.50);
+  mesh.userData = { speed, keyY, botY, topY };
+  scene.add(mesh);
+  fallingBars.push(mesh);
+}
+
+function clearFallingBars() {
+  for (const fb of fallingBars) { scene.remove(fb); fb.material.dispose(); }
+  fallingBars.length = 0;
+}
+
+/* ---------- G. MULTI-PASS BLOOM + ACES POST-PROCESSING ---------- */
+let rtScene, rtBright, rtBlurA, rtBlurB;
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo = new THREE.PlaneGeometry(2, 2);
+
+const brightScene = new THREE.Scene();
+const brightMat = new THREE.ShaderMaterial({
+  uniforms: { tScene: { value: null }, uThresh: { value: 0.66 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tScene; uniform float uThresh; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tScene, vUv).rgb;
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float k = smoothstep(uThresh, uThresh + 0.45, lum);
+      gl_FragColor = vec4(c * k, 1.0);
+    }
+  `
+});
+brightScene.add(new THREE.Mesh(quadGeo, brightMat));
+
+const blurScene = new THREE.Scene();
+const blurMat = new THREE.ShaderMaterial({
+  uniforms: { tInput: { value: null }, uDir: { value: new THREE.Vector2(1, 0) }, uRes: { value: new THREE.Vector2(640, 360) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tInput; uniform vec2 uDir, uRes; varying vec2 vUv;
+    void main() {
+      vec2 stepUv = uDir / uRes;
+      vec3 sum = texture2D(tInput, vUv).rgb * 0.227027;
+      sum += texture2D(tInput, vUv + stepUv * 1.3846).rgb * 0.316216;
+      sum += texture2D(tInput, vUv - stepUv * 1.3846).rgb * 0.316216;
+      sum += texture2D(tInput, vUv + stepUv * 3.2307).rgb * 0.070270;
+      sum += texture2D(tInput, vUv - stepUv * 3.2307).rgb * 0.070270;
+      gl_FragColor = vec4(sum, 1.0);
+    }
+  `
+});
+blurScene.add(new THREE.Mesh(quadGeo, blurMat));
+
+const compScene = new THREE.Scene();
+const compMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tScene: { value: null }, tBloom: { value: null },
+    uBloomStrength: { value: 0.88 }, uCA: { value: 0.35 }, uBass: { value: 0.0 }
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tScene, tBloom;
+    uniform float uBloomStrength, uCA, uBass;
+    varying vec2 vUv;
+    vec3 aces(vec3 x) {
+      return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    }
+    void main() {
+      vec2 dir = vUv - 0.5;
+      float caAmt = uCA * (0.0015 + uBass * 0.0038);
+      float r = texture2D(tScene, vUv + dir * caAmt).r;
+      float g = texture2D(tScene, vUv).g;
+      float b = texture2D(tScene, vUv - dir * caAmt).b;
+      vec3 col = vec3(r, g, b) + texture2D(tBloom, vUv).rgb * uBloomStrength;
+      col = aces(col * 1.02);
+      col *= 1.0 - dot(dir, dir) * 0.45;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+compScene.add(new THREE.Mesh(quadGeo, compMat));
+
+function setupRenderTargets() {
+  const w = Math.max(2, Math.floor(innerWidth * renderer.getPixelRatio()));
+  const h = Math.max(2, Math.floor(innerHeight * renderer.getPixelRatio()));
+  const bw = Math.max(2, w >> 1), bh = Math.max(2, h >> 1);
+  const opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
+  if (rtScene) { rtScene.dispose(); rtBright.dispose(); rtBlurA.dispose(); rtBlurB.dispose(); }
+  rtScene = new THREE.WebGLRenderTarget(w, h, { ...opts, depthBuffer: true });
+  rtBright = new THREE.WebGLRenderTarget(bw, bh, { ...opts, depthBuffer: false });
+  rtBlurA = new THREE.WebGLRenderTarget(bw, bh, { ...opts, depthBuffer: false });
+  rtBlurB = new THREE.WebGLRenderTarget(bw, bh, { ...opts, depthBuffer: false });
+  blurMat.uniforms.uRes.value.set(bw, bh);
+  bgUniforms.uRes.value.set(w, h);
+}
+
+/* ---------- H. DAMPED CAMERA RIG & PRESETS ---------- */
+const camState = {
+  theta: 0, phi: 0.88, radius: 17.2,
+  targetTheta: 0, targetPhi: 0.88, targetRadius: 17.2,
+  lookAt: new THREE.Vector3(0, 0.25, -0.55),
+  targetLookAt: new THREE.Vector3(0, 0.25, -0.55),
+  mode: 'performer'
+};
+function applyCameraPreset(mode) {
+  camState.mode = mode;
+  const aspectPad = (innerWidth / innerHeight < 1.25) ? 5.2 : 0;
+  if (mode === 'performer') {
+    camState.targetTheta = 0; camState.targetPhi = 0.88; camState.targetRadius = 17.4 + aspectPad;
+    camState.targetLookAt.set(0, 0.2, -0.55);
+  } else if (mode === 'stage') {
+    camState.targetTheta = -0.44; camState.targetPhi = 1.08; camState.targetRadius = 18.8 + aspectPad;
+    camState.targetLookAt.set(-0.2, 0.4, -0.8);
+  } else if (mode === 'top') {
+    camState.targetTheta = 0; camState.targetPhi = 0.22; camState.targetRadius = 18.5 + aspectPad;
+    camState.targetLookAt.set(0, 0.0, -0.4);
+  } else if (mode === 'macro') {
+    camState.targetTheta = 1.05; camState.targetPhi = 1.24; camState.targetRadius = 10.6;
+    camState.targetLookAt.set(-1.5, 0.15, 0.2);
+  }
+}
+function handleResize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  setupRenderTargets();
+  applyCameraPreset(camState.mode);
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+
+/* ============================================================================
+   5. INPUT: MULTI-TOUCH 3D KEYS, 3D WHEELS/PEDAL, QWERTY, ORBIT & WEB MIDI
+   ============================================================================ */
+const hintEls = new Map();
+{
+  const bar = document.getElementById('keys-hint');
+  for (const [code, label, off] of QWERTY_LABELS) {
+    const el = document.createElement('span');
+    el.className = 'khint' + (BLACK_PCS.has(off % 12) ? ' blk' : '');
+    el.textContent = label;
+    el.dataset.offset = off;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); dismissOverlay();
+      const m = 48 + octaveShift * 12 + off;
+      noteOn(m, 0.85, 'user');
+      el._midi = m;
+    });
+    const up = () => { if (el._midi != null) { noteOff(el._midi, 'user'); el._midi = null; } };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointerleave', up);
+    bar.appendChild(el);
+    hintEls.set(off, el);
+  }
+}
+function updateHintTitles() {
+  for (const [off, el] of hintEls.entries()) {
+    const m = 48 + octaveShift * 12 + off;
+    const n = byMidi(m);
+    el.title = n ? n.name : '';
+  }
+}
+updateHintTitles();
+
+function flashKeyHint(midi, lit) {
+  const off = midi - (48 + octaveShift * 12);
+  const el = hintEls.get(off);
+  if (el) el.classList.toggle('lit', lit);
+}
+
+const pressedKeyCodes = new Map();
+window.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); setSustain(true); return; }
+  if (e.code === 'Minus') { shiftOctave(-1); return; }
+  if (e.code === 'Equal') { shiftOctave(1); return; }
+  if (e.code in QWERTY_MAP) {
+    dismissOverlay();
+    const midi = 48 + octaveShift * 12 + QWERTY_MAP[e.code];
+    pressedKeyCodes.set(e.code, midi);
+    noteOn(midi, 0.86, 'user');
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') { setSustain(false); return; }
+  if (pressedKeyCodes.has(e.code)) {
+    noteOff(pressedKeyCodes.get(e.code), 'user');
+    pressedKeyCodes.delete(e.code);
+  }
+});
+window.addEventListener('blur', () => {
+  for (const m of pressedKeyCodes.values()) noteOff(m, 'user');
+  pressedKeyCodes.clear();
+  setSustain(false);
+});
+
+const raycaster = new THREE.Raycaster();
+const ptrNdc = new THREE.Vector2();
+const activePointers = new Map();
+let orbiting = false, lastOrbX = 0, lastOrbY = 0;
+let activeWheelDrag = null, wheelStartY = 0, wheelStartVal = 0;
+
+function setRay(clientX, clientY) {
+  ptrNdc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ptrNdc, camera);
+}
+function pickKeyAt(clientX, clientY) {
+  setRay(clientX, clientY);
+  const hits = raycaster.intersectObjects(keyMeshes, false);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  const n = hit.object.userData.note;
+  const vel = THREE.MathUtils.clamp(0.45 + (hit.point.z + 0.9) * 0.25, 0.35, 1.0);
+  return { note: n, vel };
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  dismissOverlay(); initAudio();
+  if (e.button === 2 || e.button === 1 || e.shiftKey) {
+    orbiting = true; lastOrbX = e.clientX; lastOrbY = e.clientY;
+    camState.mode = 'custom';
+    return;
+  }
+  setRay(e.clientX, e.clientY);
+  const hwHits = raycaster.intersectObjects(interactiveHW, false);
+  if (hwHits.length) {
+    const hw = hwHits[0].object.userData.hw;
+    if (hw === 'pedal') { setSustain(!sustainDown); return; }
+    if (hw === 'pitch' || hw === 'mod') {
+      activeWheelDrag = hw; wheelStartY = e.clientY;
+      wheelStartVal = (hw === 'pitch') ? pitchBendVal : modWheelVal;
+      return;
+    }
+  }
+  const res = pickKeyAt(e.clientX, e.clientY);
+  if (res) {
+    activePointers.set(e.pointerId, res.note.midi);
+    noteOn(res.note.midi, res.vel, 'user');
+  } else {
+    orbiting = true; lastOrbX = e.clientX; lastOrbY = e.clientY;
+    camState.mode = 'custom';
+  }
+});
+window.addEventListener('pointermove', e => {
+  if (activeWheelDrag) {
+    const dy = wheelStartY - e.clientY;
+    if (activeWheelDrag === 'pitch') {
+      pitchBendVal = THREE.MathUtils.clamp(wheelStartVal + dy * 0.012, -1, 1);
+      for (const v of activeVoices.values()) v.updatePitch();
+    } else if (activeWheelDrag === 'mod') {
+      modWheelVal = THREE.MathUtils.clamp(wheelStartVal + dy * 0.008, 0, 1);
+      if (vibMasterGain && actx) vibMasterGain.gain.setTargetAtTime(modWheelVal * 28, actx.currentTime, 0.02);
+    }
+    return;
+  }
+  if (orbiting) {
+    const dx = e.clientX - lastOrbX, dy = e.clientY - lastOrbY;
+    lastOrbX = e.clientX; lastOrbY = e.clientY;
+    camState.targetTheta = THREE.MathUtils.clamp(camState.targetTheta - dx * 0.0055, -1.45, 1.45);
+    camState.targetPhi = THREE.MathUtils.clamp(camState.targetPhi - dy * 0.0055, 0.16, 1.42);
+    return;
+  }
+  if (activePointers.has(e.pointerId)) {
+    const prevMidi = activePointers.get(e.pointerId);
+    const res = pickKeyAt(e.clientX, e.clientY);
+    const nextMidi = res ? res.note.midi : null;
+    if (nextMidi !== prevMidi) {
+      if (prevMidi !== null) noteOff(prevMidi, 'user');
+      if (nextMidi !== null) {
+        activePointers.set(e.pointerId, nextMidi);
+        noteOn(nextMidi, res.vel, 'user');
+      } else {
+        activePointers.set(e.pointerId, null);
+      }
+    }
+  }
+});
+function releasePointer(e) {
+  orbiting = false;
+  if (activeWheelDrag === 'pitch') {
+    pitchBendVal = 0;
+    for (const v of activeVoices.values()) v.updatePitch();
+  }
+  activeWheelDrag = null;
+  if (activePointers.has(e.pointerId)) {
+    const m = activePointers.get(e.pointerId);
+    if (m !== null) noteOff(m, 'user');
+    activePointers.delete(e.pointerId);
+  }
+}
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
+canvas.addEventListener('wheel', e => {
+  camState.targetRadius = THREE.MathUtils.clamp(camState.targetRadius + e.deltaY * 0.012, 7.5, 28);
+}, { passive: true });
+
+if (navigator.requestMIDIAccess) {
+  navigator.requestMIDIAccess().then(access => {
+    const badge = document.getElementById('midi-badge');
+    const bindInputs = () => {
+      let count = 0;
+      for (const input of access.inputs.values()) {
+        count++;
+        input.onmidimessage = msg => {
+          dismissOverlay();
+          const [status, d1, d2] = msg.data;
+          const cmd = status & 0xf0;
+          if (cmd === 0x90 && d2 > 0) noteOn(d1, d2 / 127, 'user');
+          else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1, 'user');
+          else if (cmd === 0xb0 && d1 === 64) setSustain(d2 >= 64);
+          else if (cmd === 0xb0 && d1 === 1) {
+            modWheelVal = d2 / 127;
+            if (vibMasterGain && actx) vibMasterGain.gain.setTargetAtTime(modWheelVal * 28, actx.currentTime, 0.02);
+          } else if (cmd === 0xe0) {
+            pitchBendVal = (((d2 << 7) | d1) - 8192) / 8192;
+            for (const v of activeVoices.values()) v.updatePitch();
+          }
+        };
+      }
+      badge.textContent = count ? `MIDI: ${count} Dev` : 'MIDI: Ready';
+      badge.classList.toggle('connected', count > 0);
+    };
+    bindInputs();
+    access.onstatechange = bindInputs;
+  }).catch(() => {});
+}
+
+/* ============================================================================
+   6. RECORDING, PLAYBACK, .MID (WITH GM PATCH) & 16-BIT PCM .WAV EXPORT
+   ============================================================================ */
+let isRecording = false, recStartTime = 0, recTicker = null;
+let recEvents = [];
+let recCCEvents = [];
+const recOpenNotes = new Map();
+let recPlayTimers = [];
+
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
+}
+function updateRecLabel() {
+  const n = recEvents.length + recOpenNotes.size;
+  const el = document.getElementById('rec-status');
+  if (isRecording) {
+    el.textContent = `● ${formatTime(performance.now() - recStartTime)} • ${n}n`;
+  } else if (n > 0 || wavTotalSamples > 0) {
+    const sec = actx ? (wavTotalSamples / actx.sampleRate).toFixed(1) : '0.0';
+    el.textContent = `${n}n / ${sec}s`;
+  } else {
+    el.textContent = '';
+  }
+}
+
+function startRecording() {
+  initAudio();
+  stopPlaybackTimers();
+  recEvents = []; recCCEvents = []; recOpenNotes.clear();
+  wavLeftChunks = []; wavRightChunks = []; wavTotalSamples = 0;
+  recStartTime = performance.now();
+  isRecording = true;
+  wavRecording = true;
+  setWavTapActive(true);
+  if (sustainDown) recCCEvents.push({ time: 0, val: 127 });
+
+  const btn = document.getElementById('rec-btn');
+  btn.textContent = '■ Stop'; btn.classList.add('rec-on');
+  if (recTicker) clearInterval(recTicker);
+  recTicker = setInterval(updateRecLabel, 250);
+  updateRecLabel();
+  showToast('Recording MIDI + Stereo WAV — play keys, chords, or demo!');
+}
+
+function stopRecording() {
+  if (!isRecording) return;
+  isRecording = false;
+  wavRecording = false;
+  setWavTapActive(false);
+  if (recTicker) { clearInterval(recTicker); recTicker = null; }
+  const now = performance.now() - recStartTime;
+  for (const ev of recOpenNotes.values()) {
+    ev.end = Math.max(ev.start + 60, now);
+    recEvents.push(ev);
+  }
+  recOpenNotes.clear();
+  recEvents.sort((a, b) => a.start - b.start);
+
+  const btn = document.getElementById('rec-btn');
+  btn.textContent = '● Rec'; btn.classList.remove('rec-on');
+  updateRecLabel();
+  const sec = actx ? (wavTotalSamples / actx.sampleRate).toFixed(1) : '0.0';
+  showToast(`Saved take: ${recEvents.length} notes • ${sec}s audio ready for ▶ / MIDI / WAV`);
+}
+
+document.getElementById('rec-btn').onclick = () => {
+  if (!isRecording) startRecording();
+  else stopRecording();
+};
+
+document.getElementById('clear-rec').onclick = () => {
+  if (isRecording) stopRecording();
+  stopPlaybackTimers();
+  recEvents = []; recCCEvents = []; recOpenNotes.clear();
+  wavLeftChunks = []; wavRightChunks = []; wavTotalSamples = 0;
+  updateRecLabel();
+  showToast('Recording cleared');
+};
+
+document.getElementById('play-rec').onclick = () => {
+  if (isRecording) stopRecording();
+  if (!recEvents.length) {
+    showToast('Press ● Rec and play some notes first!');
+    return;
+  }
+  initAudio();
+  stopAllPlayback();
+  const LEAD = 1.1;
+  let maxEnd = 0;
+
+  for (const cc of recCCEvents) {
+    recPlayTimers.push(setTimeout(() => setSustain(cc.val >= 64, false), cc.time + LEAD * 1000));
+  }
+  for (const ev of recEvents) {
+    const durSec = Math.max(0.10, (ev.end - ev.start) / 1000);
+    if (ev.end > maxEnd) maxEnd = ev.end;
+    let tok = null;
+    recPlayTimers.push(setTimeout(() => spawnFallingNote(ev.midi, LEAD, durSec), Math.max(0, ev.start)));
+    recPlayTimers.push(setTimeout(() => { tok = noteOn(ev.midi, ev.vel, 'playback'); }, ev.start + LEAD * 1000));
+    recPlayTimers.push(setTimeout(() => noteOff(ev.midi, 'playback', tok), ev.end + LEAD * 1000));
+  }
+  recPlayTimers.push(setTimeout(() => {
+    setSustain(false, false);
+    showToast('Recording playback finished');
+  }, maxEnd + LEAD * 1000 + 300));
+  showToast(`Playing back ${recEvents.length} recorded notes...`);
+};
+
+function exportMIDI() {
+  if (isRecording) stopRecording();
+  if (!recEvents.length) { showToast('No MIDI notes recorded yet — press ● Rec first!'); return; }
+  const bpm = +document.getElementById('bpm').value;
+  const ppq = 480;
+  const msToTick = ms => Math.round((ms / 1000) * (bpm / 60) * ppq);
+  const raw = [];
+  for (const cc of recCCEvents) {
+    raw.push({ tick: msToTick(cc.time), status: 0xb0, d1: 64, d2: cc.val });
+  }
+  for (const ev of recEvents) {
+    const vel7 = Math.max(1, Math.min(127, Math.round(ev.vel * 127)));
+    raw.push({ tick: msToTick(ev.start), status: 0x90, d1: ev.midi, d2: vel7 });
+    raw.push({ tick: msToTick(ev.end), status: 0x80, d1: ev.midi, d2: 0 });
+  }
+  raw.sort((a, b) => a.tick - b.tick);
+  const vlq = v => {
+    const out = [v & 0x7f];
+    while ((v >>= 7) > 0) out.unshift((v & 0x7f) | 0x80);
+    return out;
+  };
+  const trk = [];
+  const mpq = Math.round(60000000 / bpm);
+  const gmProg = GM_PROGRAMS[document.getElementById('patch').value] ?? 4;
+  // Tempo Meta Event + General MIDI Program Change
+  trk.push(0x00, 0xff, 0x51, 0x03, (mpq >> 16) & 255, (mpq >> 8) & 255, mpq & 255);
+  trk.push(0x00, 0xc0, gmProg & 127);
+  let prev = 0;
+  for (const e of raw) {
+    trk.push(...vlq(Math.max(0, e.tick - prev)), e.status, e.d1 & 127, e.d2 & 127);
+    prev = e.tick;
+  }
+  trk.push(0x00, 0xff, 0x2f, 0x00);
+  const len = trk.length;
+  const bytes = new Uint8Array([
+    0x4d,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (ppq>>8)&255, ppq&255,
+    0x4d,0x54,0x72,0x6b, (len>>24)&255,(len>>16)&255,(len>>8)&255,len&255, ...trk
+  ]);
+  downloadBlob(new Blob([bytes], { type: 'audio/midi' }), 'aetherkeys-performance.mid');
+  showToast(`Exported aetherkeys-performance.mid (${recEvents.length} notes)`);
+}
+
+function exportWAV() {
+  if (isRecording) stopRecording();
+  if (!wavTotalSamples || !actx) { showToast('No audio recorded yet — press ● Rec first!'); return; }
+  const sr = actx.sampleRate;
+  const buf = new ArrayBuffer(44 + wavTotalSamples * 4);
+  const view = new DataView(buf);
+  const str = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); view.setUint32(4, 36 + wavTotalSamples * 4, true); str(8, 'WAVE');
+  str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true);
+  str(36, 'data'); view.setUint32(40, wavTotalSamples * 4, true);
+  let pos = 44;
+  for (let c = 0; c < wavLeftChunks.length; c++) {
+    const L = wavLeftChunks[c], R = wavRightChunks[c];
+    for (let i = 0; i < L.length; i++) {
+      view.setInt16(pos, Math.max(-1, Math.min(1, L[i])) * 32767, true); pos += 2;
+      view.setInt16(pos, Math.max(-1, Math.min(1, R[i])) * 32767, true); pos += 2;
+    }
+  }
+  downloadBlob(new Blob([buf], { type: 'audio/wav' }), 'aetherkeys-studio.wav');
+  showToast(`Exported aetherkeys-studio.wav (${(wavTotalSamples / sr).toFixed(1)}s stereo 16-bit)`);
+}
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2500);
+}
+document.getElementById('exp-midi').onclick = exportMIDI;
+document.getElementById('exp-wav').onclick = exportWAV;
+
+/* ============================================================================
+   7. POLYPHONIC DEMO LIBRARY
+   ============================================================================ */
+const DEMOS = {
+  neochill: {
+    bpm: 112, patch: 'rhodes',
+    notes: (() => {
+      const evs = [];
+      const prog = [
+        { b:[48,55], ch:[60,64,67,71,74], mel:[[76,1.5],[74,0.5],[71,1.0],[67,1.0]] },
+        { b:[45,52], ch:[57,60,64,67,71], mel:[[72,1.5],[71,0.5],[67,1.0],[64,1.0]] },
+        { b:[50,57], ch:[62,65,69,72,76], mel:[[77,1.5],[76,0.5],[72,1.0],[69,1.0]] },
+        { b:[43,50], ch:[59,62,65,69,74], mel:[[76,1.0],[74,1.0],[71,1.0],[67,1.0]] }
+      ];
+      let beat = 0;
+      for (let rep = 0; rep < 2; rep++) {
+        for (const bar of prog) {
+          bar.b.forEach(m => evs.push([m, beat, 3.7, 0.72]));
+          bar.ch.forEach((m, i) => evs.push([m, beat + i * 0.04, 3.2, 0.56]));
+          let mb = beat + 0.5;
+          for (const [mm, d] of bar.mel) { evs.push([mm, mb, d * 0.85, 0.82]); mb += d * 0.85; }
+          beat += 4;
+        }
+      }
+      return evs;
+    })()
+  },
+  moonlight: {
+    bpm: 64, patch: 'grand',
+    notes: (() => {
+      const evs = [];
+      const bars = [
+        { bass:[37,49], trip:[56,61,64] }, { bass:[37,49], trip:[56,61,64] },
+        { bass:[47,54], trip:[56,61,64] }, { bass:[45,52], trip:[57,61,64] },
+        { bass:[42,50], trip:[57,62,66] }, { bass:[44,51], trip:[56,60,66] },
+        { bass:[37,49], trip:[56,61,64] }
+      ];
+      let b = 0;
+      bars.forEach((bar, bi) => {
+        bar.bass.forEach(m => evs.push([m, b, 3.85, 0.62]));
+        for (let k = 0; k < 12; k++) evs.push([bar.trip[k % 3], b + k / 3, 0.42, 0.52]);
+        if (bi === 4) { evs.push([68, b + 3.0, 0.7, 0.78]); evs.push([68, b + 3.75, 0.3, 0.72]); }
+        if (bi === 5) evs.push([68, b, 2.8, 0.82]);
+        if (bi === 6) evs.push([68, b, 3.8, 0.76]);
+        b += 4;
+      });
+      return evs;
+    })()
+  },
+  bach: {
+    bpm: 96, patch: 'grand',
+    notes: (() => {
+      const evs = [];
+      const chords = [
+        [48,52,55,60,64], [48,50,57,62,65], [47,50,55,62,65], [48,52,55,60,64],
+        [48,52,57,64,69], [48,50,54,57,62], [47,50,55,62,67], [47,48,52,55,60]
+      ];
+      let b = 0;
+      for (const ch of chords) {
+        const seq = [ch[0],ch[1],ch[2],ch[3],ch[4],ch[2],ch[3],ch[4]];
+        for (let rep = 0; rep < 2; rep++) {
+          seq.forEach((m, i) => evs.push([m, b + i * 0.25, i < 2 ? 1.8 : 0.45, i < 2 ? 0.64 : 0.70]));
+          b += 2;
+        }
+      }
+      return evs;
+    })()
+  },
+  cosmos: {
+    bpm: 108, patch: 'dx7',
+    notes: (() => {
+      const evs = [];
+      const roots = [[45,57], [47,59], [48,60], [43,55]];
+      const tops = [[69,76], [71,76], [72,76], [74,79]];
+      let b = 0;
+      for (let cycle = 0; cycle < 2; cycle++) {
+        roots.forEach(([rLow, rHi], idx) => {
+          evs.push([rLow, b, 3.85, 0.78]); evs.push([rHi, b, 3.85, 0.65]);
+          const [t1, t2] = tops[idx];
+          for (let i = 0; i < 12; i++) {
+            const m = (i % 2 === 0) ? t1 : t2;
+            evs.push([m, b + i / 3, 0.35, 0.58 + cycle * 0.20]);
+            if (cycle === 1 && i % 3 === 0) evs.push([m + 12, b + i / 3, 0.4, 0.66]);
+          }
+          b += 4;
+        });
+      }
+      return evs;
+    })()
+  },
+  jazz: {
+    bpm: 118, patch: 'rhodes',
+    notes: (() => {
+      const evs = [];
+      const bars = [
+        { walk:[50,53,55,56], ch:[60,64,65,69] },
+        { walk:[55,53,50,47], ch:[59,64,65,69] },
+        { walk:[48,52,55,57], ch:[59,62,64,67] },
+        { walk:[45,48,52,55], ch:[55,59,60,64] }
+      ];
+      let b = 0;
+      for (let r = 0; r < 2; r++) {
+        for (const bar of bars) {
+          bar.walk.forEach((m, i) => evs.push([m, b + i, 0.85, 0.72]));
+          bar.ch.forEach(m => {
+            evs.push([m, b + 0.0, 1.4, 0.58]);
+            evs.push([m, b + 2.33, 1.3, 0.55]);
+          });
+          b += 4;
+        }
+      }
+      return evs;
+    })()
+  },
+  joy: {
+    bpm: 116, patch: 'grand',
+    notes: (() => {
+      const mel = [
+        [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],
+        [60,1],[60,1],[62,1],[64,1],[64,1.5],[62,0.5],[62,2],
+        [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],
+        [60,1],[60,1],[62,1],[64,1],[62,1.5],[60,0.5],[60,2]
+      ];
+      const bass = [48,43,48,43, 48,43,48,43];
+      const evs = [];
+      let b = 0;
+      mel.forEach(([m, d]) => { evs.push([m, b, d * 0.9, 0.82]); b += d; });
+      bass.forEach((bm, i) => {
+        evs.push([bm, i * 4, 3.8, 0.64]);
+        evs.push([bm + 7, i * 4 + 2, 1.8, 0.54]);
+      });
+      return evs;
+    })()
+  }
+};
+
+let demoTimers = [];
+function stopPlaybackTimers() {
+  demoTimers.forEach(clearTimeout); demoTimers = [];
+  recPlayTimers.forEach(clearTimeout); recPlayTimers = [];
+  document.getElementById('play-demo').classList.remove('active');
+}
+function stopAllPlayback() {
+  stopPlaybackTimers();
+  clearFallingBars();
+  panicAllOff();
+}
+document.getElementById('stop-demo').onclick = stopAllPlayback;
+
+document.getElementById('play-demo').onclick = () => {
+  initAudio();
+  stopAllPlayback();
+  const key = document.getElementById('song').value;
+  const demo = DEMOS[key];
+  document.getElementById('bpm').value = demo.bpm;
+  document.getElementById('v-bpm').textContent = demo.bpm;
+  document.getElementById('bpm-tag').textContent = demo.bpm + ' BPM';
+  document.getElementById('patch').value = demo.patch;
+  document.getElementById('play-demo').classList.add('active');
+  const spb = 60 / demo.bpm;
+  const LEAD = 1.25;
+  let maxEnd = 0;
+
+  for (const [midi, startB, durB, vel] of demo.notes) {
+    const startMs = startB * spb * 1000;
+    const durSec = durB * spb;
+    const endMs = startMs + durSec * 1000;
+    if (endMs > maxEnd) maxEnd = endMs;
+
+    let tok = null;
+    demoTimers.push(setTimeout(() => {
+      spawnFallingNote(midi, LEAD, durSec);
+      const n = byMidi(midi); if (n) n.guide = 1;
+    }, startMs));
+    demoTimers.push(setTimeout(() => {
+      const n = byMidi(midi); if (n) n.guide = 0;
+      tok = noteOn(midi, vel || 0.8, 'demo');
+    }, startMs + LEAD * 1000));
+    demoTimers.push(setTimeout(() => noteOff(midi, 'demo', tok), endMs + LEAD * 1000));
+  }
+  demoTimers.push(setTimeout(() => {
+    for (const n of notes) n.guide = 0;
+    document.getElementById('play-demo').classList.remove('active');
+  }, maxEnd + LEAD * 1000 + 600));
+};
+
+/* ============================================================================
+   8. UI CONTROLS BINDING
+   ============================================================================ */
+function dismissOverlay() {
+  const o = document.getElementById('hint-overlay');
+  if (o && !o._gone) {
+    o._gone = true; o.style.opacity = '0';
+    setTimeout(() => o.remove(), 550);
+  }
+}
+document.getElementById('hint-overlay').onclick = () => { initAudio(); dismissOverlay(); };
+
+document.getElementById('rack-btn').onclick = function() {
+  const r = document.getElementById('rack');
+  r.classList.toggle('hidden');
+  this.classList.toggle('active', !r.classList.contains('hidden'));
+};
+document.getElementById('sustain-btn').onclick = () => setSustain(!sustainDown);
+document.getElementById('panic-btn').onclick = () => { stopAllPlayback(); setSustain(false, false); };
+document.getElementById('guide-btn').onclick = function() {
+  showFalling = !showFalling;
+  this.classList.toggle('active', showFalling);
+  if (!showFalling) clearFallingBars();
+};
+document.getElementById('fs-btn').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+};
+document.getElementById('viz-mode').onchange = e => { bgUniforms.uMode.value = +e.target.value; };
+document.getElementById('cam-preset').onchange = e => applyCameraPreset(e.target.value);
+document.getElementById('palette').onchange = refreshKeyPalettes;
+document.getElementById('arp-mode').onchange = e => {
+  if (e.target.value === 'off') {
+    arpLatchedKeys.clear();
+    if (arpCurrentMidi !== null) {
+      noteOff(arpCurrentMidi, 'arp', arpCurrentToken);
+      arpCurrentMidi = null; arpCurrentToken = null;
+    }
+  }
+};
+
+function shiftOctave(delta) {
+  octaveShift = Math.max(-1, Math.min(2, octaveShift + delta));
+  document.getElementById('oct-tag').textContent = `OCT ${octaveShift >= 0 ? '+' + octaveShift : octaveShift}`;
+  updateHintTitles();
+}
+document.getElementById('oct-dn').onclick = () => shiftOctave(-1);
+document.getElementById('oct-up').onclick = () => shiftOctave(1);
+document.getElementById('oct-0').onclick = () => { octaveShift = 0; shiftOctave(0); };
+
+const bindRange = (id, valId, fmt, fn) => {
+  const el = document.getElementById(id), out = document.getElementById(valId);
+  el.oninput = () => { const v = +el.value; out.textContent = fmt(v); fn(v); };
+};
+bindRange('fx-vol', 'v-vol', v => Math.round(v*100)+'%', v => { if (masterGain) masterGain.gain.value = v; });
+bindRange('fx-rev', 'v-rev', v => Math.round(v*100)+'%', v => { if (reverbWet) reverbWet.gain.value = v * 0.55; });
+bindRange('fx-del', 'v-del', v => Math.round(v*100)+'%', v => { if (delayWet) delayWet.gain.value = v * 0.48; });
+bindRange('fx-trem', 'v-trem', v => Math.round(v*100)+'%', v => { if (panLfoGain) panLfoGain.gain.value = v * 0.70; });
+bindRange('fx-cho', 'v-cho', v => Math.round(v*100)+'%', v => { if (chorusWet) chorusWet.gain.value = v * 0.42; });
+bindRange('fx-drv', 'v-drv', v => Math.round(v*100)+'%', v => { if (driveNode) driveNode.curve = makeDriveCurve(v); });
+bindRange('fx-cut', 'v-cut', v => (v >= 1000 ? (v/1000).toFixed(1)+'k' : v), v => { if (masterFilter) masterFilter.frequency.value = v; });
+bindRange('transpose', 'v-tr', v => (v > 0 ? '+'+v : v), v => {
+  transposeVal = v;
+  for (const voice of activeVoices.values()) voice.updatePitch();
+});
+bindRange('bpm', 'v-bpm', v => v, v => {
+  document.getElementById('bpm-tag').textContent = v + ' BPM';
+  restartArpClock();
+});
+bindRange('groove-vol', 'v-gvol', v => Math.round(v*100)+'%', v => { if (grooveGainNode) grooveGainNode.gain.value = v * 0.65; });
+bindRange('pp-bloom', 'v-bloom', v => v.toFixed(2), v => { compMat.uniforms.uBloomStrength.value = v; });
+bindRange('pp-viz', 'v-viz', v => v.toFixed(2), v => { bgUniforms.uIntensity.value = v; });
+bindRange('pp-ca', 'v-ca', v => v.toFixed(2), v => { compMat.uniforms.uCA.value = v; });
+
+document.getElementById('groove-toggle').onclick = () => toggleGroove();
+document.getElementById('groove-sel').onchange = e => {
+  if (e.target.value === 'off') toggleGroove(false);
+  else if (!groovePlaying) toggleGroove(true);
+};
+let tapTimes = [];
+document.getElementById('tap-tempo').onclick = () => {
+  const now = performance.now();
+  tapTimes = tapTimes.filter(t => now - t < 2500);
+  tapTimes.push(now);
+  if (tapTimes.length >= 2) {
+    let sum = 0;
+    for (let i = 1; i < tapTimes.length; i++) sum += tapTimes[i] - tapTimes[i - 1];
+    const bpm = Math.round(THREE.MathUtils.clamp(60000 / (sum / (tapTimes.length - 1)), 55, 200));
+    document.getElementById('bpm').value = bpm;
+    document.getElementById('v-bpm').textContent = bpm;
+    document.getElementById('bpm-tag').textContent = bpm + ' BPM';
+    restartArpClock();
+  }
+};
+
+/* ============================================================================
+   9. LIVE 3D OLED DISPLAY & CALIBRATED RMS VU METER
+   ============================================================================ */
+const vuCanvas = document.getElementById('vu-canvas');
+const vuCtx = vuCanvas.getContext('2d');
+let oledFrame = 0;
+
+function drawOLED(energy) {
+  const c = oledCtx;
+  c.fillStyle = '#030916';
+  c.fillRect(0, 0, 512, 160);
+
+  c.strokeStyle = isRecording ? 'rgba(255,75,120,0.85)' : 'rgba(72,212,255,0.55)';
+  c.lineWidth = 3;
+  c.strokeRect(4, 4, 504, 152);
+
+  c.strokeStyle = 'rgba(72,180,255,0.22)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(14, 64); c.lineTo(498, 64);
+  c.stroke();
+
+  const patchSel = document.getElementById('patch');
+  const patchName = patchSel.options[patchSel.selectedIndex].text.toUpperCase();
+  c.fillStyle = '#58e8ff';
+  c.font = 'bold 20px Consolas, monospace';
+  c.fillText(patchName, 18, 30);
+
+  if (isRecording) {
+    c.fillStyle = '#ff4b75';
+    c.font = 'bold 18px Consolas, monospace';
+    c.fillText('● REC', 426, 30);
+  }
+
+  c.fillStyle = '#9db9e8';
+  c.font = '15px Consolas, monospace';
+  c.fillText(`BPM ${document.getElementById('bpm').value}  |  OCT ${octaveShift >= 0 ? '+'+octaveShift : octaveShift}  |  ${sustainDown ? 'SUSTAIN ON' : 'PEDAL UP'}`, 18, 54);
+
+  // Auto-fit chord font size so long slash chords never overlap note badge
+  c.fillStyle = '#ffffff';
+  let chordSize = 46;
+  c.font = `bold ${chordSize}px Segoe UI, sans-serif`;
+  while (chordSize > 24 && c.measureText(currentChordLabel).width > 178) {
+    chordSize -= 4;
+    c.font = `bold ${chordSize}px Segoe UI, sans-serif`;
+  }
+  c.fillText(currentChordLabel, 18, 128);
+
+  c.fillStyle = '#ff68c4';
+  c.font = 'bold 21px Consolas, monospace';
+  c.fillText(lastNoteName, 208, 124);
+
+  // Live Oscilloscope Box
+  c.fillStyle = 'rgba(0, 20, 44, 0.75)';
+  c.fillRect(272, 74, 224, 72);
+  c.strokeStyle = 'rgba(72, 190, 255, 0.25)';
+  c.lineWidth = 1;
+  c.strokeRect(272, 74, 224, 72);
+  c.beginPath();
+  c.moveTo(272, 110); c.lineTo(496, 110);
+  c.stroke();
+
+  c.strokeStyle = '#40f6ff';
+  c.lineWidth = 2.4;
+  c.beginPath();
+  for (let i = 0; i < 128; i++) {
+    const x = 276 + (i / 127) * 216;
+    const v = ((waveData[i * 2] || 128) - 128) / 128;
+    const y = 110 + Math.max(-32, Math.min(32, v * (42 + energy * 16)));
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.stroke();
+  oledTex.needsUpdate = true;
+}
+
+function drawVU(rms) {
+  const w = vuCanvas.width, h = vuCanvas.height;
+  vuCtx.fillStyle = '#040710';
+  vuCtx.fillRect(0, 0, w, h);
+  const segs = 12;
+  const lit = Math.min(segs, Math.round(rms * segs * 1.9));
+  for (let i = 0; i < segs; i++) {
+    vuCtx.fillStyle = i < lit ? (i > 9 ? '#ff3b6b' : i > 7 ? '#ffd24c' : '#3bf5b0') : 'rgba(255,255,255,0.08)';
+    vuCtx.fillRect(2 + i * 5.7, 3, 4.2, h - 6);
+  }
+}
+
+/* ============================================================================
+   10. MAIN 60 FPS RENDER LOOP + MULTI-PASS GLSL POST-PROCESSING
+   ============================================================================ */
+const clock = new THREE.Clock();
+let smoothBass = 0, smoothMid = 0, smoothHigh = 0, smoothEnergy = 0, smoothRms = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  shaderClockTime = t;
+
+  let bass = 0, mid = 0, high = 0, rmsSq = 0;
+  if (analyser) {
+    analyser.getByteFrequencyData(freqData);
+    analyser.getByteTimeDomainData(waveData);
+    for (let i = 0; i < 256; i++) {
+      const f = freqData[i] / 255;
+      const wv = (waveData[i] - 128) / 128;
+      rmsSq += wv * wv;
+      audioTexData[i * 4] = waveData[i];
+      audioTexData[i * 4 + 1] = freqData[i];
+      audioTexData[i * 4 + 2] = Math.min(255, Math.floor(audioTexData[i * 4 + 2] * 0.78 + freqData[i] * 0.22));
+      audioTexData[i * 4 + 3] = 255;
+      if (i < 16) bass += f;
+      else if (i < 80) mid += f;
+      else if (i < 180) high += f;
+    }
+    bass /= 16; mid /= 64; high /= 100;
+    audioTex.needsUpdate = true;
+  } else {
+    for (let i = 0; i < 256; i++) { audioTexData[i*4] = 128; audioTexData[i*4+3] = 255; }
+  }
+  const rms = Math.sqrt(rmsSq / 256);
+  const energy = Math.min(1, bass * 0.5 + mid * 0.45 + high * 0.3);
+  smoothBass += (bass - smoothBass) * 0.18;
+  smoothMid += (mid - smoothMid) * 0.18;
+  smoothHigh += (high - smoothHigh) * 0.18;
+  smoothEnergy += (energy - smoothEnergy) * 0.16;
+  smoothRms += (rms - smoothRms) * 0.24;
+
+  bgUniforms.uTime.value = t;
+  bgUniforms.uBass.value = smoothBass;
+  bgUniforms.uMid.value = smoothMid;
+  bgUniforms.uHigh.value = smoothHigh;
+  bgUniforms.uEnergy.value = smoothEnergy;
+  floorMat.uniforms.uTime.value = t;
+  floorMat.uniforms.uEnergy.value = smoothEnergy;
+  compMat.uniforms.uBass.value = smoothBass;
+
+  for (const n of notes) {
+    if (n.targetPress > 0.5) n.glow = Math.max(n.glow, 0.78);
+    else n.glow *= Math.pow(0.035, dt);
+    if (n.glow < 0.004) n.glow = 0;
+
+    n.press += (n.targetPress - n.press) * Math.min(1, dt * 26);
+    n.pivot.rotation.x = n.press * (n.black ? 0.068 : 0.056);
+
+    const u = n.mesh.material.uniforms;
+    u.uGlow.value = n.glow;
+    u.uTime.value = t;
+    u.uGuide.value += (n.guide - u.uGuide.value) * 0.16;
+
+    n.halo.material.opacity = Math.min(0.85, n.glow * 0.78);
+    const hs = 0.78 + n.glow * 1.25;
+    n.halo.scale.set(hs, hs, 1);
+  }
+
+  pitchWheel3D.rotation.x = -pitchBendVal * 0.65;
+  modWheel3D.rotation.x = (modWheelVal - 0.5) * 1.1;
+  pedalTonguePivot.rotation.x += ((sustainDown ? 0.22 : 0.0) - pedalTonguePivot.rotation.x) * 0.25;
+
+  const fxIds = ['fx-vol','fx-rev','fx-del','fx-trem','fx-cho','fx-drv','fx-cut','bpm','pp-bloom','pp-viz'];
+  for (let i = 0; i < knobMeshes.length; i++) {
+    const el = document.getElementById(fxIds[i]);
+    if (el) {
+      const norm = (+el.value - +el.min) / (+el.max - +el.min);
+      knobMeshes[i].rotation.y = (0.5 - norm) * 4.4;
+    }
+  }
+  matAccent.color.setHSL((0.54 + t * 0.04 + smoothEnergy * 0.15) % 1, 0.92, 0.56);
+
+  for (let i = 0; i < SPEC_BARS; i++) {
+    const bin = Math.floor(2 + Math.pow(i / SPEC_BARS, 1.45) * 110);
+    const val = (freqData[bin] || 0) / 255;
+    const targetH = 0.08 + val * 3.6;
+    specBars[i].scale.y += (targetH - specBars[i].scale.y) * 0.28;
+    specBars[i].material.opacity = 0.32 + val * 0.62;
+  }
+
+  for (let i = fallingBars.length - 1; i >= 0; i--) {
+    const fb = fallingBars[i];
+    const u = fb.userData;
+    u.botY -= u.speed * dt;
+    u.topY -= u.speed * dt;
+    const visBot = Math.max(u.keyY, u.botY);
+    const visLen = u.topY - visBot;
+    if (visLen <= 0.01) {
+      scene.remove(fb);
+      fb.material.dispose();
+      fallingBars.splice(i, 1);
+    } else {
+      fb.scale.y = visLen;
+      fb.position.y = (visBot + u.topY) * 0.5;
+    }
+  }
+  updateSparks(dt);
+
+  if (camState.mode === 'auto') {
+    camState.targetTheta = Math.sin(t * 0.22) * 0.62;
+    camState.targetPhi = 0.85 + Math.cos(t * 0.17) * 0.22;
+    camState.targetRadius = 16.8 + Math.sin(t * 0.15) * 2.2;
+  }
+  camState.theta += (camState.targetTheta - camState.theta) * 0.07;
+  camState.phi += (camState.targetPhi - camState.phi) * 0.07;
+  camState.radius += (camState.targetRadius - camState.radius) * 0.07;
+  camState.lookAt.lerp(camState.targetLookAt, 0.07);
+
+  camera.position.set(
+    camState.lookAt.x + Math.sin(camState.theta) * Math.sin(camState.phi) * camState.radius,
+    camState.lookAt.y + Math.cos(camState.phi) * camState.radius,
+    camState.lookAt.z + Math.cos(camState.theta) * Math.sin(camState.phi) * camState.radius
+  );
+  camera.lookAt(camState.lookAt);
+
+  if ((oledFrame++ & 1) === 0) {
+    drawOLED(smoothEnergy);
+    drawVU(smoothRms);
+  }
+
+  renderer.setRenderTarget(rtScene);
+  renderer.clear();
+  renderer.render(bgScene, bgCam);
+  renderer.render(scene, camera);
+
+  brightMat.uniforms.tScene.value = rtScene.texture;
+  renderer.setRenderTarget(rtBright);
+  renderer.render(brightScene, postCam);
+
+  blurMat.uniforms.tInput.value = rtBright.texture;
+  blurMat.uniforms.uDir.value.set(1.5, 0);
+  renderer.setRenderTarget(rtBlurA);
+  renderer.render(blurScene, postCam);
+
+  blurMat.uniforms.tInput.value = rtBlurA.texture;
+  blurMat.uniforms.uDir.value.set(0, 1.5);
+  renderer.setRenderTarget(rtBlurB);
+  renderer.render(blurScene, postCam);
+
+  blurMat.uniforms.tInput.value = rtBlurB.texture;
+  blurMat.uniforms.uDir.value.set(3.0, 0);
+  renderer.setRenderTarget(rtBlurA);
+  renderer.render(blurScene, postCam);
+
+  blurMat.uniforms.tInput.value = rtBlurA.texture;
+  blurMat.uniforms.uDir.value.set(0, 3.0);
+  renderer.setRenderTarget(rtBlurB);
+  renderer.render(blurScene, postCam);
+
+  compMat.uniforms.tScene.value = rtScene.texture;
+  compMat.uniforms.tBloom.value = rtBlurB.texture;
+  renderer.setRenderTarget(null);
+  renderer.render(compScene, postCam);
+}
+animate();
+</script>
+</body>
+</html>
