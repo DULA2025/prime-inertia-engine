@@ -26,8 +26,9 @@ equations), but they are not in Lean yet. Once they are, the open content is the
 alone.
 Not proved: `HolomorphyHalf` itself. That is Artin's conjecture, and it is open.
 
-STATUS: round G1, not yet compiled. Pre-registered in PREREGISTRATION_artin_general.md.
-Build `ArtinHolomorphyAbelian` first (`lake build ArtinHolomorphyAbelian`).
+STATUS: compiled clean in round 1 (Dula's build, 2026-12-15): 0 errors, standard axioms only.
+G1–G3 all held. Pre-registered in PREREGISTRATION_artin_general.md. The line Re s = 1 is now
+handled in `ArtinEdgeOne.lean`.
 -/
 import ArtinHolomorphyAbelian
 import OAI.NumberTheory.ExtendedRiemannHypothesis.LFunction.EulerFactors
