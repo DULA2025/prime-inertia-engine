@@ -1,0 +1,58 @@
+# Blueprint: the converse theorem and the existence of ρ (conductor 1951)
+
+Status as of 24 Dec 2026. Labels: DONE = in this Lean project, with no sorry and only the standard axioms; OPEN = not started.
+
+## What already exists elsewhere (checked 24 Dec 2026)
+
+- **Lean proof of Fermat's Last Theorem** (github.com/anthropics/fermats-last-theorem, Lean 4.33.1, Mathlib v4.33.0). Its Langlands–Tunnell step contains:
+  - A converse theorem for GL₂ over a number field, in adelic form with Rankin–Selberg integrals: `LanglandsTunnell.Converse.exists_isArithGenuineCuspRealizable_of_isJLNice`. Its hypothesis `IsJLNice` covers the twisted L-functions.
+  - `LanglandsTunnell.Converse.isNicePinned_of_entire_pair`, which turns "entire, bounded in vertical strips, functional equation" into the form the converse theorem needs.
+  - Artin L-functions: conductor, Euler factors, a functional equation for odd two-dimensional ρ (`ArtinL.exists_completedLSeries_functionalEquation_of_odd`) and for abelian characters.
+  - An explicit lift for the octahedral case (`LanglandsTunnell.ExplicitLift.*`).
+  - Its stated scope is "the octahedral case with explicit lift"; general soluble image is not proved. Even representations and the icosahedral case are not covered.
+- **Booker–Lee–Zubrilina** (arXiv:2611.07921): Lean formalization of their finiteness Theorems 1.1–1.3. These cover Dirichlet series with the Euler product and functional equation of holomorphic newforms, even weight. That is not weight 0 or 1, and not a classical Weil converse theorem.
+- **Mathlib** already has Mellin inversion (`Mathlib/Analysis/MellinInversion.lean`), Phragmén–Lindelöf (`Mathlib/Analysis/Complex/PhragmenLindelof.lean`), the abstract functional-equation machinery and Γ₀(N).
+- **Existence:** no Lean construction of any icosahedral Artin representation was found.
+
+## Target C: converse theorem (`WeilConverse1951`, in `ConverseTarget.lean`)
+
+Statement: Artin's conjecture implies `IsMaassForm1951 A`, i.e. W(γz) = χ(d) W(z) on Γ₀(1951), where W(z) = Σ_{n≠0} a(|n|) √y K₀(2π|n|y) e(nx).
+
+| Step | Content | Status |
+|---|---|---|
+| C1 | Statement; invariance under T (`maassW_T_smul`) | DONE |
+| C2 | Absolute convergence of W, from \|a(n)\| ≤ d(n) and `K0r_le` | OPEN, short |
+| C3 | Functional equation of L(ρ, s) for even ρ, with Γ_ℝ(s)². Adapt FLT's odd proof (Brauer induction to Hecke characters) | OPEN |
+| C4 | Functional equations of the twists ρ⊗ψ, ψ mod q, q ≠ 1951 | OPEN |
+| C5 | Boundedness in vertical strips: finite order plus Mathlib's Phragmén–Lindelöf | OPEN |
+| C6a | Route 1: port FLT's adelic converse theorem to this toolchain, and identify its cusp form with W | OPEN, large |
+| C6b | Route 2: classical Weil converse theorem for weight-0 Maass forms (Hecke's Fricke step from C3 via Mellin inversion, then Weil's twists) | OPEN, large |
+
+Holomorphy of the twists given Artin's conjecture is already in the project (`artin_twist_dirichlet`).
+
+Blocker for C6a: FLT is about 13 million lines on Lean 4.33.1. It cannot be built here (no Mathlib cache; cache.mathlib.org answers 403), and its files do not compile against this project's Mathlib.
+
+## Target E: existence (`Rho1951Exists`, in `Statement.lean`)
+
+Plan: ρ = (ρ₀ ∘ π) ⊗ χ³, where
+- π : Gal(N/ℚ) → SL₂(𝔽₅) comes from a quadratic extension K̃ of the A₅-field K (splitting field of f₅);
+- N = K̃ · (the quintic subfield of ℚ(ζ₁₉₅₁));
+- det ρ = (χ³)² = χ, since det ρ₀ = 1.
+
+| Step | Content | Status |
+|---|---|---|
+| E1 | Gal(f₅) ≅ A₅ (`card_galF5`, `range_galPerm`) | DONE |
+| E2 | Faithful ρ₀ : SL₂(𝔽₅) → SL₂(ℂ) (`Icosa.rho0`, `rho0_injective`, `rho0_negOne`) | DONE |
+| E3 | An explicit polynomial for K̃ (SL₂(𝔽₅)-extension unramified outside 1951), found by computer algebra; Lean proof that its Galois group maps onto SL₂(𝔽₅) compatibly with f₅ | OPEN, hard |
+| E4 | N, π and the twist by χ³; checking `projField_eq` and `det_frob` | OPEN |
+| E5 | Unramified outside 1951 and `tame_1951` (inertia invariants of dimension 1) | OPEN, hard (ramification in degree 120 and 600) |
+| E6 | Assemble the `ArtinRep2` witness | OPEN |
+
+## Files added on 24 Dec
+
+- `Artin1951/Icosa.lean`: the 120 matrices of √5·ρ₀ over ℤ[ζ₅].
+  - The kernel checks the relation at the generators S and T for every element, a word in S and T for every element, the determinants, and triviality of the kernel.
+  - The homomorphism property follows by induction on words.
+  - Also proves that evaluation ℤ[ζ₅] → ℂ is injective, from the minimal polynomial of ζ₅.
+- `Artin1951/ConverseTarget.lean`: C1.
+- `scripts/AxiomsIcosa.lean`: prints the axioms used.
