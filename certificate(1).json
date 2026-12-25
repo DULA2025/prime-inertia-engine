@@ -1,0 +1,24 @@
+{
+ "candidates": 33554432,
+ "precision_bits": 200,
+ "method": "exact a(n) in Z[zeta5] (integer coordinates), Arb balls for n K0(2 pi n y0 e^{i theta}) zeta^j and for eps0 (Gauss sum), float64 dot products with Higham bound gamma_410, certified tail with |a(n)|<=d(n), |K0(z)|<=K0(Re z), n<=4000 in Arb plus exponential bound beyond",
+ "tail_upper": {
+  "0.0": 0.012343420375368789,
+  "0.15": 0.014291708603966596,
+  "0.3": 0.022137944465752717
+ },
+ "kappa_upper": 1.000000000000001,
+ "excluded_at_y0": 33492736,
+ "needing_rotated_point": 61696,
+ "first_abs_theta_counts": {
+  "0.15": 61672,
+  "0.3": 24
+ },
+ "all_excluded": true,
+ "min_margin_ratio": 1.0000139431717443,
+ "max_rounding_error_bound": 1.0747358161179834e-11,
+ "truth_absD_alt_y0": 9.154763919903521,
+ "min_slack_at_y0": 3.442128604126682e-07,
+ "min_best_ratio_rotated": 2.0508609156637903,
+ "note": "ratio = (certified lower bound of |D_M|) / ((1+|kappa|) * certified tail); exclusion needs ratio > 1"
+}
