@@ -1,0 +1,192 @@
+\documentclass[11pt]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\hypersetup{pdftitle={A Lean formalization of Artin reciprocity for tame cyclic extensions of totally real fields},pdfauthor={Dula}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{hypothesis}[theorem]{Hypothesis}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\lean}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\OK}{\mathcal{O}_K}
+\newcommand{\OL}{\mathcal{O}_L}
+\newcommand{\fm}{\mathfrak{m}}
+\newcommand{\ff}{\mathfrak{f}}
+\newcommand{\fp}{\mathfrak{p}}
+\newcommand{\fb}{\mathfrak{b}}
+\newcommand{\fa}{\mathfrak{a}}
+\newcommand{\fc}{\mathfrak{c}}
+\newcommand{\Art}{\operatorname{Art}}
+\newcommand{\Gal}{\operatorname{Gal}}
+\newcommand{\Frob}{\operatorname{Frob}}
+\newcommand{\N}{\operatorname{N}}
+
+\emergencystretch=3em
+
+\begin{document}
+
+\title[Lean formalization of Artin reciprocity, tame cyclic case]{A Lean formalization of Artin reciprocity for tame cyclic extensions of totally real fields, and the Artin--Hecke identity for linear characters}
+\author{Dula}
+\date{30 December 2026}
+
+\begin{abstract}
+We describe a formalization in Lean~4 with Mathlib of a part of global class field theory in the classical ideal-theoretic language, without id\`eles or local fields. For a cyclic extension $L/K$ of number fields with $K$ totally real, tamely ramified at the primes dividing a modulus $\fm$ and unramified outside it, we prove the index theorem $[I_\fm : P_{\fm,1}^{+}\,\N_{L/K}(I_{L,\fm})] = [L:K]$ for the narrow ray class group, and, under one explicitly named hypothesis on complex conjugations, the reciprocity law: the Artin map kills $P_{\fm,1}^{+}$. The proof of reciprocity follows Artin's 1927 argument with auxiliary cyclotomic fields. We then prove, for a one-dimensional character $\lambda$ of $\Gal(L/K)$, that $\lambda\circ\Art$ is a Hecke character modulo $\ff$ and that the Dirichlet coefficients of the Artin $L$-series of $\lambda$ equal $\sum_{\N\fb=n}\lambda(\Art\fb)$, under named hypotheses stating that $\ff$ is the conductor; when $[L:K]$ is odd the sign condition needed for this is proved rather than assumed. Every theorem is checked by the Lean kernel with no \texttt{sorry} and no \texttt{native\_decide}, and depends only on the standard axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. All remaining assumptions appear as hypotheses in the theorem statements. The work is part of a programme toward a formal converse theorem for the even icosahedral Artin representation of conductor $1951$.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Class field theory is one of the large pieces of classical number theory not yet available in Mathlib~\cite{mathlib}. Its foundations in Mathlib include Dedekind domains and class groups of global fields~\cite{BDNN}, and the ring of ad\`eles, in which the main theorem of global class field theory has been stated~\cite{dFF}. A community project aims to formalize the main theorems of local and global class field theory~\cite{CFTproject}. This paper reports a different, narrower route: the ideal-theoretic proof of the two inequalities and of Artin reciprocity for cyclic extensions, in the form found in Janusz~\cite{Janusz} and going back to Artin~\cite{Artin1927}, carried out in Lean~4~\cite{Lean4} on top of Mathlib.
+
+The motivation is concrete. The Lean project \texttt{Artin1951} develops, toward a formal converse theorem, the analytic theory of the Artin $L$-function of the even icosahedral representation $\rho$ of conductor $1951$. Through a Brauer relation that is already formalized, $L(\rho,s)$ is a quotient of products of Artin $L$-series of three linear characters $\psi_{10},\psi_6,\psi_4$ over fields $K_{12},K_{20},K_{30}$ of degrees $12$, $20$ and $30$. Hecke's theory~\cite{Hecke1918} gives continuation and functional equations for Hecke $L$-functions, and these are formalized in the same project. The missing link is the identification of each Artin $L$-series with a Hecke $L$-series. This paper describes the class field theory behind such an identification (Theorem~\ref{thm:artinhecke}), in an abstract setting, under hypotheses that are stated explicitly. As Section~\ref{sec:app} explains, the three characters $\psi_n$ are odd at every real place, so the application needs an odd-sign version of that theorem, which is not proved here.
+
+\subsection*{Main results}
+
+Let $K$ be a totally real number field, $L/K$ a cyclic extension with group $G=\Gal(L/K)$ generated by $\sigma$, and $\fm$ a nonzero ideal of $\OK$. Write $I_\fm$ for the group of fractional ideals prime to $\fm$, $P_{\fm,1}^{+}$ for the principal ideals $(x)$ with $x\equiv 1 \pmod{^{\times}\fm}$ and $x$ positive at every real place, and $\Art_\fm: I_\fm\to G$ for the Artin map, defined by $\Art(\fp)=\Frob_\fp$ at unramified primes and extended multiplicatively. Assume:
+\begin{enumerate}[label=(\textbf{H\arabic*})]
+\item every prime $\fp\nmid\fm$ is unramified in $L$;
+\item every prime $\fp\mid\fm$ is tamely ramified in $L$: its ramification index is prime to the residue characteristic.
+\end{enumerate}
+
+\begin{theorem}[CFT.4, \lean{cft4_index}]\label{thm:index}
+Under \textup{(H1)} and \textup{(H2)}, $\bigl|\,I_\fm / P_{\fm,1}^{+}\,\N_{L/K}(I_{L,\fm})\,\bigr| = [L:K]$.
+\end{theorem}
+
+\begin{theorem}[CFT.5, \lean{recip_of_commonConj}]\label{thm:recip}
+If $\fm\neq\OK$, then under \textup{(H1)}, \textup{(H2)} and Hypothesis~\ref{hyp:commonconj} below, $\Art_\fm$ is trivial on $P_{\fm,1}^{+}$.
+\end{theorem}
+
+\begin{hypothesis}[\lean{CommonConj}]\label{hyp:commonconj}
+For every $m\ge 1$, all complex conjugations of $E=L(\zeta_m)$ restrict to one and the same automorphism of $L$. (A complex conjugation of $E$ is an element $c\in\Gal(E/K)$ with $\overline{\Psi}=\Psi\circ c$ for some embedding $\Psi:E\to\mathbb{C}$.)
+\end{hypothesis}
+
+Hypothesis~\ref{hyp:commonconj} holds, for example, when $L$ is totally real (every complex conjugation restricts to the identity) or a CM field; we have not formalized these two implications. Section~\ref{sec:hyp} discusses why some such hypothesis appears in our route.
+
+For the Artin--Hecke identity let $\lambda:G\to\mathbb{C}^{\times}$ be a character, $\rho_\lambda$ the corresponding one-dimensional representation, and $L(\rho_\lambda)$ its Artin $L$-series over $K$, defined as an Euler product over the nonzero primes of $\OK$ with the inertia-invariant local factors.
+
+\begin{theorem}[CFT.6, \lean{recip_artinHecke}, \lean{recip_artinHecke_odd}]\label{thm:artinhecke}
+Let $\ff\neq 0$ satisfy \textup{(H1)}, assume $\Art_\ff$ kills $P_{\ff,1}^{+}$, and assume $\lambda$ is nontrivial on the inertia group at every prime dividing $\ff$. If $\lambda\circ\Art$ on principal ideals depends only on the residue of a generator modulo $\ff$ (\lean{EvenArt}), then $\chi=\lambda\circ\Art$ is a Hecke character modulo $\ff$, and for every $n\ge 1$
+\[
+  a_n\bigl(L(\rho_\lambda)\bigr) \;=\; \sum_{\N\fb=n}\chi(\fb).
+\]
+If $[L:K]$ is odd, the condition \lean{EvenArt} is a theorem (\lean{evenArt_of_odd}) and can be dropped.
+\end{theorem}
+
+Combining Theorems~\ref{thm:recip} and~\ref{thm:artinhecke} gives the identity for odd cyclic extensions of totally real fields under (H1), (H2), Hypothesis~\ref{hyp:commonconj} and the conductor condition. It does not cover the three characters of the motivating application: each takes the value $-1$ at every complex conjugation, so each has even order, and \lean{EvenArt} cannot hold for it (Section~\ref{sec:app}).
+
+\subsection*{What is not claimed}
+This is not a formalization of class field theory in general. The results concern cyclic extensions, tame ramification and totally real base fields; existence theorems, the conductor--discriminant formula and the idelic formulation are not addressed. The application to the conductor-$1951$ representation additionally needs facts about the specific fields that are open in the project (Section~\ref{sec:app}).
+
+\section{The formal development}\label{sec:dev}
+
+\subsection{Toolchain and verification}
+The development uses Lean \texttt{v4.36.0-rc1} and Mathlib at commit \texttt{59109b97}. The class field theory part consists of $160$ files (about $21{,}000$ lines, $958$ theorems) inside a project of $299$ files and about $58{,}000$ lines. The full project builds with \texttt{lake build}; for each headline theorem, \texttt{\#print axioms} reports exactly \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. No file contains \texttt{sorry} or \texttt{native\_decide}. The source files are provided as an ancillary archive.
+
+\subsection{Ray class groups and the Artin map (CFT.1)}
+For a nonzero ideal $\fm$ and a finite set $S$ of real places we define $K_\fm\subset K^{\times}$ (quotients $a/b$ of integers prime to $\fm$), the residue map $K_\fm\to(\OK/\fm)^{\times}$ (independent of the representation $a/b$), sign maps at $S$, $K_{\fm,1}$ as the kernel of both, the group $I_\fm$ of ideals $\fa\fb^{-1}$ with $\fa,\fb$ prime to $\fm$, and $\mathrm{Cl}_\fm^{S}=I_\fm/P_{\fm,1}^{S}$, which is finite. The Artin map \lean{artinMap} is defined for a finite commutative group $G$ acting on $\OL$ with fixed ring $\OK$, by multiplicative extension along prime factorization; \lean{frobP_eq} shows that the Frobenius is unique at unramified primes, using Mathlib's inertia and arithmetic-Frobenius API.
+
+\subsection{Analytic input and the first inequality (CFT.2--CFT.3)}
+Hecke $L$-functions of ray class characters, even, totally odd and of mixed signature, are built from theta series over the lattices $\fa\subset\OK$ with Poisson summation in dimension $[K:\mathbb{Q}]$, unfolded over a fundamental domain for the units congruent to $1$ modulo $\ff$, and continued with their functional equations. From these and the pole of the Dedekind zeta function we prove $L(1,\chi)\neq 0$ for every nontrivial Hecke character (\lean{LH_one_ne_zero_gen} for even, \lean{LHO_one_ne_zero} for totally odd and \lean{LHM_one_ne_zero} for mixed-signature characters; a character of the narrow ray class group of a totally real field of degree $>1$ can have any sign pattern at the real places), using the $3$--$4$--$1$ inequality for complex $\chi$ and a Landau-type argument for real $\chi$. The first inequality follows in dual form: the number of characters of the narrow ray class group trivial on norms is at most $[L:K]$ (\lean{first_inequality_narrow'}).
+
+\subsection{The second inequality and the index theorem (CFT.4)}
+For cyclic $L/K$ we follow the ideal-theoretic route with Herbrand quotients: $h(\mathcal{O}_L^{\times})$, $h$ of $S$-units, Hilbert~90, the vanishing of $\hat H^{-1}$ of $S$-ideals, a lattice lemma for the logarithmic embedding, and an explicit comparison map from $\hat H^{0}$ of $S$-ideals to $\mathrm{Cl}_\fm/D$ with $D$ the norm subgroup. Tame ramification (H2) enters at the primes $\mathfrak P\mid\fm$ through the tame inertia character $I_{\mathfrak P}\to(\OL/\mathfrak P)^{\times}$, which is injective under (H2) (\lean{thetaP_injective}) and feeds the index computation \lean{psi2_index_tame}; this computation in residue fields replaces local class field theory. Combined with CFT.3 this gives Theorem~\ref{thm:index}.
+
+\subsection{Reciprocity by Artin's method (CFT.5)}
+The Artin map is surjective and kills norms, so by the index theorem reciprocity reduces to the inclusion $\ker\Art_\fm\subseteq P_{\fm,1}^{+}\N(I_L)$ (\lean{recip_of_ker_le}). To prove it we isolate the following property.
+
+\begin{definition}[\lean{TwistOK}, \lean{TwistProp}]
+At a modulus $\fm'$ and for $b\in I_{\fm'}$, an integral ideal $\fa$ is \emph{twist-OK} if, whenever it is nonzero and prime to $\fm'$, there is $d\in\mathbb{Z}$ with $\Art(\fa)=\sigma^{d}$ and $\fa\, b^{-d}\in P_{\fm',1}^{+}\N(I_{L,\fm'})$. The \emph{twist property} at $\fm$ says: for every nonzero integral $\fa$ prime to $\fm$ there are $\fm'\subseteq\fm$, nonzero, with $\fa$ prime to $\fm'$ and (H1), (H2) holding at $\fm'$, and $b\in I_{\fm'}$ such that every prime factor of $\fa$ is twist-OK.
+\end{definition}
+
+Twist-OK ideals are closed under products, so it suffices to treat primes (\lean{twistOK_of_primes}). If $J=\fa/\fc$ has $\Art(J)=1$ and $\fa,\fc$ are twist-OK with exponents $d_1,d_2$, then $\mathrm{ord}(\sigma)\mid d_1-d_2$, and the index theorem at $\fm'$ puts $b^{d_1-d_2}$ in the norm group; descending from $\fm'$ to $\fm$ gives $J\in P^{+}_{\fm,1}\N(I_L)$ (\lean{ker_le_PN_of_twistProp}, \lean{recip_of_twistProp}).
+
+The twist property is proved with Artin's auxiliary fields. For an ideal $\fa$ with prime factors $\fp_1,\dots,\fp_r$ we choose pairwise coprime moduli $m_i$, all of whose prime factors exceed a chosen bound, together with units $a_i,b_i\in(\mathbb{Z}/m_i)^{\times}$ with $a_i=\N\fp_i$, $\langle a_i\rangle\cap\langle b_i\rangle=1$ and orders divisible by $[L:K]$, such that the associated block subgroup contains no element of the form $(x,-1)$ (\lean{family_units}). Inside $E=L(\zeta_m)$, $m=\prod m_i$, with $A\cong L$ and $B=K(\zeta_m)$, we form block subgroups $H_i\subseteq\Gal(A/K)\times\Gal(B/K)$ and fixed fields $F_i\subseteq F$ (\lean{blocks_in_E}): $L\cap F=K$, $F_i\cdot K(\zeta_m)=E$, and a prime $\fp\nmid m$ with $\Art_L(\fp)=\sigma^{c_i}$ and $\N\fp\equiv a_i$ has a prime of inertia degree one in $F_i$. A single ideal $\mathfrak{B}$ of $F$ with $\Art_L(\N_{F/K}\mathfrak{B})=\sigma$ (\lean{common_ideal_in_E}) then makes every $\fp_i$ twist-OK with $b=\N_{F/K}\mathfrak{B}$ at $\fm'=\fm\cdot(m)$ (\lean{twistOK_cover_of_blocks}, \lean{twistClause_at_E}). The concrete field is Mathlib's \lean{CyclotomicField m L}; we prove that $E/K$ is Galois and abelian (\lean{isGalois_E}, \lean{isMulCommutative_E}). The hypotheses (H1), (H2) at $\fm'$ follow from those at $\fm$ without a discriminant criterion (\lean{hram_mul}, \lean{htame_mul}).
+
+The remaining input is that each $F_i$ is totally real, that is, that every complex conjugation of $E$ lies in $H_i$. Every complex conjugation acts as $-1$ on $K(\zeta_m)$ (\lean{conj_resB_neg_one}); if all of them also have one common restriction $\tau$ to $A$, the construction can be arranged so that $H_i$ contains them, and $F_i$ is totally real. This is where Hypothesis~\ref{hyp:commonconj} is used (\lean{blocksReal_of_commonConj}).
+
+\subsection{Hecke characters from the Artin map (CFT.6)}\label{sec:recip}
+For $\lambda:G\to\mathbb{C}^{\times}$ the function $\chi(\fb)=\lambda(\Art\fb)$ for $\fb\neq0$ prime to $\ff$, and $\chi(\fb)=0$ otherwise, is multiplicative with $|\chi|=1$ off $\ff$ (\lean{idealChar}). Under reciprocity, $\Art((r))$ depends only on $r\bmod\ff$ and the signs of $r$ (\lean{idealHom_span_eq}); using totally positive lifts $r+k\,\N\ff$ with $k\in\mathbb{N}$ large enough (\lean{exists_pos_lift}) we define the finite part $\chi_f$ on $(\OK/\ff)^{\times}$ (\lean{unitArtChar}, \lean{chiF}). With \lean{EvenArt}, $(\chi,\chi_f)$ is a Hecke character in the sense of the project (\lean{artinHeckeChar}). For odd $|G|$, writing $|G|=2k+1$ and $x=x^{|G|}\cdot(x^{-k})^{2}$ shows that $\Art$ kills $(x)$ for every $x\equiv1\pmod{\ff}$ regardless of signs (\lean{artin_prin_wide}), which gives \lean{EvenArt}.
+
+The coefficient identity is proved by Euler products at the level of formal Dirichlet series. For $\chi$ multiplicative on ideals with $\chi(\OK)=1$, the fibre sums $n\mapsto\sum_{\N\fb=n}\chi(\fb)$ equal the Euler product $\prod_{\fp}(1-\chi(\fp)\N\fp^{-s})^{-1}$ coefficientwise (\lean{fibreSum_eq_eulerProduct}); the finite version (\lean{prod_geom_apply}) is an induction on the set of primes, splitting $\fb=\fp^{k}\fb'$ with $\fp\nmid\fb'$. On the Artin side the local factor of a one-dimensional representation is $(1-c\,X)^{-1}$ with $c$ the averaged local matrix entry (\lean{invOfUnit_charpolyRev_fin_one}); it equals $\lambda(\Frob_\fp)$ at unramified primes and $0$ at primes where $\lambda$ is nontrivial on inertia (\lean{sum_char_subgroup}, \lean{hloc_artin}). This gives Theorem~\ref{thm:artinhecke} (\lean{recip_artinHecke}).
+
+\section{Hypotheses that remain}\label{sec:hyp}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm}X>{\raggedright\arraybackslash}p{3.3cm}}
+\toprule
+Name in Lean & Content & Status \\
+\midrule
+\lean{hram} & primes not dividing the modulus are unramified in $L$ & part of the statement \\
+\lean{htame} & tame ramification at primes dividing the modulus & part of the statement \\
+\lean{CommonConj} & all complex conjugations of $L(\zeta_m)$ agree on $L$ & named; open in general \\
+\lean{hcond} & $\lambda$ nontrivial on inertia at every prime dividing $\ff$ ($\ff$ is the conductor) & named \\
+\lean{EvenArt} & $\lambda\circ\Art$ is blind to signs of generators & proved for odd $[L:K]$; named otherwise \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The first two are part of the scope rather than gaps. Hypothesis~\ref{hyp:commonconj} enters only through total reality of Artin's auxiliary fields. In the classical proof this point is handled by working with moduli that include the infinite places and by the local analysis at real places~\cite{Neukirch}; our route avoids local fields, and the hypothesis records exactly what is used. For \lean{EvenArt} in even degree, the natural argument identifies $\Art((x))$ for a sign class with a product of complex conjugations, which is again an archimedean statement; when $L$ is totally real one can instead realise signs as norms by weak approximation. Neither is formalized here.
+
+\section{Application to the conductor-1951 representation}\label{sec:app}
+
+In the project, the Brauer relation for $\rho$ is formalized as an identity of Artin $L$-series, $L(\rho)\,L(\psi_4) = L(\psi_{10})\,L(\psi_6)$, where $\psi_n$ is a linear character of $\Gal(N/K_{\bullet})$ for the field $N$ cut out by $\rho$ (\lean{brauer_LFunction_fields}). The Hecke side, including odd characters and their functional equations, is also formalized. An odd-sign analogue of Theorem~\ref{thm:artinhecke} (\lean{RecipO} below) would connect the two, once the following are established for the specific fields: (i) $K_{12},K_{20},K_{30}$ are totally real (reduced in the project to one hypothesis on the image of complex conjugation); (ii) Hypothesis~\ref{hyp:commonconj} for the three extensions; (iii) the conductors of $\psi_{10},\psi_6,\psi_4$; (iv) an odd-sign version of Theorem~\ref{thm:artinhecke}.
+
+Item (iv) is forced by the signs. Write $\rho=\eta\otimes(\rho_0\circ\pi)$ with $\pi:\Gal(N/\mathbb{Q})\to\mathrm{SL}_2(\mathbb{F}_5)$, $\rho_0$ the standard representation and $\psi_n=(\phi_n\circ\pi)\cdot\eta$ on $\pi^{-1}(C_n)$, with $\phi_n$ a faithful character of the cyclic group $C_n$ of order $n\in\{10,6,4\}$. Under the project's hypothesis \lean{ConjToNegOne}, every complex conjugation $c$ satisfies $\pi(c)=-I$, which lies in each $C_n$, so $c\in\pi^{-1}(C_n)$ and
+\[
+  \psi_n(c)=\phi_n(-I)\,\eta(c)=-\eta(c),\qquad \rho(c)=\eta(c)\,\rho_0(-I)=-\eta(c)\,I .
+\]
+Thus $\psi_n(c)$ is the scalar $\rho(c)$. For the conductor-$1951$ representation $\rho(c)=-I$, so $\det\rho(c)=+1$ as for any even representation (the archimedean factor of $L(\rho,s)$ is $\Gamma_{\mathbb{R}}(s+1)^2$; this is the setting of the project's odd assembly \lean{rho_FE_of_hecke_odd'}), so $\psi_n(c)=-1$ for every complex conjugation. Each $\psi_n$ therefore has even order, the field $L_n$ it cuts out over $K_{120/n}$ is a CM field (so Hypothesis~\ref{hyp:commonconj} holds for it by the remark after that hypothesis, an implication we have not formalized), and the Hecke characters required are totally odd. Classically, $\lambda(\Art(x))$ for $x\equiv1\pmod{\ff}$ is the product of the values of $\lambda$ at the complex conjugations of the real places where $x<0$~\cite{Neukirch}, so \lean{EvenArt} fails for the $\psi_n$. The identity needed is the odd one, \lean{RecipO}, which the project states and uses but which this paper does not prove. We do not claim the application here.
+
+\section*{Acknowledgements}
+The Lean proofs and a first draft of this text were developed with the assistance of Claude (Anthropic), an AI system, working under the author's direction; all formal statements were checked by the Lean kernel. The author is responsible for the content.
+
+\enlargethispage{2\baselineskip}
+\begin{thebibliography}{99}
+
+\bibitem{Artin1927}
+E.~Artin, \emph{Beweis des allgemeinen Reziprozit\"atsgesetzes}, Abh. Math. Sem. Univ. Hamburg \textbf{5} (1927), 353--363. \href{https://doi.org/10.1007/BF02952531}{doi:10.1007/BF02952531}.
+
+\bibitem{BDNN}
+A.~Baanen, S.~R.~Dahmen, A.~Narayanan, F.~A.~E.~Nuccio Mortarino Majno di Capriglio, \emph{A formalization of Dedekind domains and class groups of global fields}, J. Automated Reasoning \textbf{66} (2022), 611--637. \href{https://doi.org/10.1007/s10817-022-09644-0}{doi:10.1007/s10817-022-09644-0}.
+
+\bibitem{CFTproject}
+K.~Buzzard et al., \emph{Class Field Theory}, an ongoing Lean project to formalize the main theorems of local and global class field theory, \url{https://reservoir.lean-lang.org/@kbuzzard/ClassFieldTheory} (accessed 29 December 2026).
+
+\bibitem{dFF}
+M.~I.~de Frutos-Fern\'andez, \emph{Formalizing the ring of ad\`eles of a global field}, arXiv:2203.16344.
+
+\bibitem{Lean4}
+L.~de Moura and S.~Ullrich, \emph{The Lean 4 theorem prover and programming language}, in: A.~Platzer and G.~Sutcliffe (eds.), Automated Deduction -- CADE 28, Lecture Notes in Comput. Sci.~12699, Springer, 2021, 625--635. \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+\bibitem{Hecke1918}
+E.~Hecke, \emph{Eine neue Art von Zetafunktionen und ihre Beziehungen zur Verteilung der Primzahlen. Erste Mitteilung}, Math. Z. \textbf{1} (1918), 357--376. \href{https://doi.org/10.1007/BF01465095}{doi:10.1007/BF01465095}.
+
+\bibitem{Janusz}
+G.~J.~Janusz, \emph{Algebraic Number Fields}, 2nd ed., Graduate Studies in Mathematics~7, American Mathematical Society, 1996. \href{https://doi.org/10.1090/gsm/007}{doi:10.1090/gsm/007}.
+
+\bibitem{mathlib}
+The mathlib Community, \emph{The Lean mathematical library}, in: Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), 367--381. \href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
+
+\bibitem{Neukirch}
+J.~Neukirch, \emph{Algebraic Number Theory}, Grundlehren der mathematischen Wissenschaften~322, Springer, 1999. \href{https://doi.org/10.1007/978-3-662-03983-0}{doi:10.1007/978-3-662-03983-0}.
+
+\end{thebibliography}
+
+\end{document}
