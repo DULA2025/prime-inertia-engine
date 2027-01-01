@@ -1,0 +1,22 @@
+{
+ "form": "g (chi^2), coefficients sigma_2(a_n(rho)), M=12000",
+ "Q0": 2.8350034975321797e-28,
+ "Q1": 2.117134598596384e-24,
+ "lambda_tilde": [
+  -0.8850963988904734,
+  -0.46540774023550135
+ ],
+ "rows": {
+  "0.5": {
+   "norm_lower": 2.040854474361962,
+   "E_upper": 4.5926780242444976e-12,
+   "eps_upper": 2.8944609641939842e-12
+  },
+  "0.75": {
+   "norm_lower": 1.6125158059696194,
+   "E_upper": 8.541798840044527e-12,
+   "eps_upper": 3.0644770061570258e-12
+  }
+ },
+ "note": "Arb jumps (eval_nodes_arb2 + assemble_jumps_arb, chi^2), Arb norm, Arb l_max, constant 128pi/(5sqrt3)"
+}
